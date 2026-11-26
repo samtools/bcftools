@@ -141,7 +141,7 @@ bcsq_t;
 
 typedef struct
 {
-    int off, dlen;          // CDS offset and length change of an indel
+    int off, dlen;          // an indel shifts the CDS offsets past off by dlen
 }
 indel_t;
 
@@ -720,7 +720,10 @@ static int cmp_indel(const void *a, const void *b)
     by csq ends at the stop, e.g. "60DMGQK*>60DWDSLKG*" or "60DMGQK*>60DW..67" with --brief-predictions.
     The translation goes no further than the end of the CDS, so a protein without the stop means the
     frame reads through into the 3' UTR. The stop is located in the CDS of the haplotype, then moved
-    back by the indels upstream of it; a haplotype-aware compound can list indels past the stop too.
+    back by the indels upstream of it, each from the first base it shifts in the transcript: the first
+    deleted base, which on the reverse strand is the last in the genome, or the base after an
+    insertion. A stop codon starting in inserted bases is at the base before them, which for a lone
+    insertion puts it at the variant. A haplotype-aware compound can list indels past the stop too.
     A frame that reads through ends with the CDS. csq's protein then ends with the last codon of its
     CDS, which includes the stop codon or not depending on the GFF, so that the end found here falls
     anywhere in the last five bases of the CDS with the stop codon, by the length of the indels. A
@@ -738,6 +741,7 @@ static int frameshift_stop(gf_tscript_t *tr, tscript_t *tx, bcsq_t *bcsq)
     // dna_change, e.g. 1480CA>C+1501G>T
     args.nindel = 0;
     str = bcsq->dna;
+    int fwd = tr->strand==STRAND_FWD;
     while ( str && *str )
     {
         uint32_t pos = strtoul(str, &end, 10);
@@ -745,11 +749,20 @@ static int frameshift_stop(gf_tscript_t *tr, tscript_t *tx, bcsq_t *bcsq)
         if ( end==str || end[rlen]!='>' ) break;
         char *alt = end + rlen + 1;
         size_t alen = strcspn(alt, "+");
-        int iexon, toff = alen!=rlen ? exonic_offset(tr, tx, pos - 1, &iexon) : -1;
+        int iexon, toff = -1;
+        if ( alen!=rlen && rlen && pos )
+        {
+            // the first base the indel shifts in the transcript: the first deleted, or the one after
+            // the inserted bases. The replaced bases are beg..last, 0-based, after the padding base
+            int pad = alen && toupper((unsigned char)*end)==toupper((unsigned char)*alt);
+            uint32_t beg = pos - 1 + pad, last = pos - 1 + rlen - 1;
+            if ( beg <= last ) toff = exonic_offset(tr, tx, fwd ? beg : last, &iexon);
+            else toff = exonic_offset(tr, tx, fwd ? pos : pos - 1, &iexon);
+        }
         if ( toff >= 0 )
         {
             hts_expand(indel_t, args.nindel+1, args.mindel, args.indel);
-            args.indel[args.nindel].off  = toff - tx->cds_tbeg;
+            args.indel[args.nindel].off  = toff - 1 - tx->cds_tbeg;
             args.indel[args.nindel].dlen = (int)alen - (int)rlen;
             args.nindel++;
         }
@@ -758,9 +771,13 @@ static int frameshift_stop(gf_tscript_t *tr, tscript_t *tx, bcsq_t *bcsq)
     }
     qsort(args.indel, args.nindel, sizeof(*args.indel), cmp_indel);
 
+    // A stop codon starting in inserted bases is at the base before them
     int i, cds_off = 3*(stop - 1);
     for (i=0; i<args.nindel && args.indel[i].off < cds_off; i++)
-        cds_off -= args.indel[i].dlen;
+    {
+        indel_t *indel = &args.indel[i];
+        cds_off = indel->dlen > 0 && cds_off <= indel->off + indel->dlen ? indel->off : cds_off - indel->dlen;
+    }
 
     int toff = tx->cds_tbeg + cds_off;
     return toff >= tx->cds_tend - 4 ? tx->cds_tend : toff;
