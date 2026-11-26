@@ -857,6 +857,7 @@ run_test(\&test_vcf_plugin,$opts,in=>'lof',out=>'lof.gerp.out',cmd=>'+lof',args=
 run_test(\&test_vcf_plugin,$opts,in=>'lof.gencode',out=>'lof.gencode.gerp.out',cmd=>'+lof',args=>'-- -f {PATH}/lof.fa -g {PATH}/lof.gencode.gff -a {PATH}/lof.anc.fa -p {PATH}/lof.phylocsf.tsv --info --gerp {TMP}/lof.gerp.tsv.gz');
 run_test(\&test_vcf_plugin,$opts,in=>'lof.hap',out=>'lof.hap.gerp.out',cmd=>'+lof',args=>'-- -f {PATH}/lof.fa -g {PATH}/lof.gff -a {PATH}/lof.anc.fa -p {PATH}/lof.phylocsf.tsv --info --gerp {TMP}/lof.gerp.tsv.gz');
 run_test(\&test_vcf_plugin,$opts,in=>'lof.biotype',out=>'lof.biotype.out',cmd=>'+lof',args=>'-- -f {PATH}/csq/EDUMMY0004/EDUMMY0004.fa -g {PATH}/csq/EDUMMY0004/EDUMMY0004.gff -a {PATH}/lof.biotype.anc.fa -p {PATH}/lof.biotype.phylocsf.tsv');
+run_test(\&test_lof_real,$opts,in=>'lof');
 run_test(\&test_vcf_plugin,$opts,in=>'split-vep.12',out=>'split-vep.12.1.out',cmd=>'+split-vep',args=>qq[-s all:any:worst -f '%CHROM\\t%POS\\t%Annotation\\n' | grep -v ^#]);
 run_test(\&test_vcf_plugin,$opts,in=>'split-vep.11',out=>'split-vep.11.1.out',cmd=>'+split-vep',args=>qq[--csq-field Annotation -a XXX -f '%CHROM\\t%POS\\t%REF\\t%ALT\\t%XXX\\n' -d -A tab | grep -v ^#]);
 run_test(\&test_vcf_plugin,$opts,in=>'split-vep.11',out=>'split-vep.11.2.out',cmd=>'+split-vep',args=>qq[--csq-field Annotation -a XXX -f '%POS %xAnnotation\\n' -p x | grep -v ^#]);
@@ -2335,6 +2336,43 @@ sub test_csq_real
                 my $cmd = join(' ; ', @cmd);
                 $cmd =~ s/{bin}/$$opts{bin}/g;
                 test_cmd($opts,%args,out=>"$args{in}/$dir/$file.out",cmd=>"cd $dirname/$dir && $cmd");
+            }
+        }
+        closedir($tmp);
+    }
+    closedir($dh);
+}
+# The +lof cases test/lof/DIR/*.vcf on the transcript of test/csq/DIR, checked with haplotype-aware csq
+# against DIR/*.txt and with csq -l against DIR/*.txt-l: the expected (INFO/EXP, INFO/EXPL) and the actual
+# LOF|LOF_FILTERS|LOF_FLAGS|LOF_REGION|LOF_INFO of each record. The reference stands in for the ancestral
+# sequence, and the PhyloCSF table is empty
+sub test_lof_real
+{
+    my ($opts,%args) = @_;
+    if ( !$$opts{test_plugins} ) { return; }
+
+    my $dirname = "$$opts{path}/$args{in}";
+    my $phylo   = "$dirname/phylocsf.tsv";
+    my $fmt     = "%POS\\t%REF\\t%ALT\\t%LOF|%LOF_FILTERS|%LOF_FLAGS|%LOF_REGION|%LOF_INFO";
+    opendir(my $dh,$dirname) or error("opendir $dirname: $!");
+    while (my $dir=readdir($dh))
+    {
+        if ( !($dir=~/^E/) or !-d "$dirname/$dir" ) { next; }
+        my $gff = "$$opts{path}/csq/$dir/$dir.gff";
+        my $ref = "$$opts{path}/csq/$dir/$dir.fa";
+        my $lof = "$$opts{bin}/bcftools +lof -- -f $ref -g $gff -a $ref -p $phylo --info";
+        opendir(my $tmp,"$dirname/$dir") or error("opendir: $dirname/$dir: $!");
+        while (my $file=readdir($tmp))
+        {
+            if ( !($file=~/\.vcf$/) ) { next; }
+            my $bname = $`;
+            my $vcf   = "$dirname/$dir/$file";
+            for my $mode (['txt','','EXP'],['txt-l','-l ','EXPL'])
+            {
+                my ($suffix,$csq_opt,$exp) = @$mode;
+                my $out = "$args{in}/$dir/$bname.$suffix";
+                if ( !-e "$$opts{path}/$out" ) { next; }
+                test_cmd($opts,%args,out=>$out,cmd=>"export BCFTOOLS_PLUGINS=$$opts{bin}/plugins; $$opts{bin}/bcftools csq $csq_opt-f $ref -g $gff $vcf | $lof | $$opts{bin}/bcftools query -f'%POS\\t%REF\\t%ALT\\t%$exp\\n$fmt\\n\\n'");
             }
         }
         closedir($tmp);
