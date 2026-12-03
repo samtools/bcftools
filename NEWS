@@ -9,6 +9,8 @@ Changes affecting the whole of bcftools, or multiple commands:
     - Add an optional sample selection expression to MAX, MIN, AVG, MEAN,
       MEDIAN, STDEV, and SUM (#2444)
 
+    - Fixed a bug where explicit allele subscripts of AC[], AF[] were ignored.
+      The bug was introduced in bcftools 1.24 (#2623)
 
 Changes affecting specific commands:
 

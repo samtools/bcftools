@@ -74,10 +74,22 @@ typedef struct _token_t
     double threshold;   // filtering threshold
     int is_constant;    // the threshold is set
     int hdr_id, hl_type, ht_type, vl_len;   // BCF header lookup ID and one of BCF_HL_*, BCF_HT_*, BCF_VL_* types
+
+    // which entries to extract from VCF vectors:
+    //  - idx selects the mode
+    //  - idxs describes a selection of values to extract
+    //      expr    idx    idxs
+    //      X[0]      0    NULL
+    //      X[2]      2    NULL
+    //      X[0,2]   -2    [1,0,1]
+    //      X[1-3]   -2    [0,1,1,1]
+    //      X[1-]    -2    [0,-1]
+    //      X[*]     -2    [-1]
+    //      AD[*:GT] -3    choose AD entries using this sample's GT
     int idx;            // 0-based index to VCF vectors,
                         //  -2: list (e.g. [0,1,2] or [1..3] or [1..] or any field[*], which is equivalent to [0..])
                         //  -3: select indices on the fly based on values in GT
-    int *idxs;          // set indexes to 0 to exclude, to 1 to include, and last element negative if unlimited; used by VCF retrievers only
+    int *idxs;          // membership mask: 0 to exclude, 1 to include, and last element negative if unlimited; used only to extract values
     int nidxs, nuidxs;  // size of idxs array and the number of elements set to 1
     uint8_t *usmpl;     // bitmask of used samples as set by idx, set for FORMAT fields, NULL otherwise
     int nsamples;       // number of samples for format fields, 0 for info and other fields
@@ -3597,7 +3609,7 @@ static int filters_init1(filter_t *filter, char *str, int len, token_t *tok)
         filter->max_unpack |= BCF_UN_FMT;
         tok->setter = &filters_set_ac;
         tok->tag = strdup("AC");
-        tok->idx = -2;
+        if ( !is_array) tok->idx = -2;
         tok->ht_type = BCF_HT_INT;
         free(tmp.s);
         return 0;
@@ -3616,7 +3628,7 @@ static int filters_init1(filter_t *filter, char *str, int len, token_t *tok)
         filter->max_unpack |= max_ac_an_unpack(filter->hdr);
         tok->setter = &filters_set_af;
         tok->tag = strdup("AF");
-        tok->idx = -2;
+        if ( !is_array) tok->idx = -2;
         tok->ht_type = BCF_HT_REAL;
         free(tmp.s);
         return 0;
