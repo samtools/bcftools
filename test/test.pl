@@ -428,6 +428,11 @@ run_test(\&test_vcf_view,$opts,in=>'view.multiallelic-ac-af',out=>'view.multiall
 run_test(\&test_vcf_view,$opts,in=>'view.multiallelic-ac-af',out=>'view.multiallelic-ac-af.2.out',args=>q[-H -i'AF[0]<0.2']);
 run_test(\&test_vcf_view,$opts,in=>'view.multiallelic-ac-af',out=>'view.multiallelic-ac-af.3.out',args=>q[-H -i'AC[1]>1']);
 run_test(\&test_vcf_view,$opts,in=>'view.multiallelic-ac-af',out=>'view.multiallelic-ac-af.3.out',args=>q[-H -i'AF[1]>0.2']);
+run_test(\&test_vcf_query,$opts,in=>'filter.ac-af-subscripts',out=>'filter.ac-af-subscripts.2.out',args=>q[-f'%POS\\n' -i'AC[1-1]>1']);
+run_test(\&test_vcf_query,$opts,in=>'filter.ac-af-subscripts',out=>'filter.ac-af-subscripts.2.out',args=>q[-f'%POS\\n' -i'AF[1-]>0.2']);
+run_test(\&test_vcf_query,$opts,in=>'filter.ac-af-subscripts',out=>'filter.ac-af-subscripts.1.out',args=>q[-f'%POS\\n' -i'SUM(AC[0,2])=4 && SUM(AF[0,2])=0.5']);
+run_test(\&test_vcf_query,$opts,in=>'filter.ac-af-subscripts',out=>'filter.ac-af-subscripts.3.out',args=>q[-f'%POS\\n' -i'AC[99]="." && AF[99]="." && EXPECTED_AC[99]="." && EXPECTED_AF[99]="."']);
+run_test(\&test_vcf_query,$opts,in=>'filter.ac-af-subscripts',args=>q[-f'%POS\\n' -i'AC[GT]>0'],expected_failure=>1,expected_error=>'GT subscripts can be used only with Number=R tags');
 run_test(\&test_vcf_view,$opts,in=>'view.filter-cache',out=>'view.filter-cache.1.out',args=>q[-H -v snps -i'AC[0]>0']);
 run_test(\&test_vcf_view,$opts,in=>'view.filter-cache',out=>'view.filter-cache.1.out',args=>q[-H -v snps -i'AF[0]>0']);
 run_test(\&test_vcf_view,$opts,in=>'view.filter-cache',out=>'view.filter-cache.1.out',args=>q[-H -v snps -i'SUM(FMT/AD[GT])>15']);

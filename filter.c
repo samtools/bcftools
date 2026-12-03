@@ -812,15 +812,14 @@ static int bcf_get_info_value(bcf1_t *line, int info_id, int ivec, void *value)
     if ( j==line->n_info ) return -1;
 
     bcf_info_t *info = &line->d.info[j];
+    if ( ivec<0 ) ivec = 0;
+    if ( ivec>=info->len ) return 0;
     if ( info->len == 1 )
     {
         if ( info->type==BCF_BT_FLOAT ) *((double*)value) = info->v1.f;
         else if ( info->type==BCF_BT_INT8 || info->type==BCF_BT_INT16 || info->type==BCF_BT_INT32 ) *((int64_t*)value) = info->v1.i;
         return 1;
     }
-
-    if ( ivec<0 ) ivec = 0;
-    if ( ivec>=info->len) return 0;
 
     #define BRANCH(type_t, convert, is_missing, is_vector_end, out_type_t) { \
         uint8_t *p = info->vptr; \
@@ -1538,32 +1537,35 @@ static int filters_cache_AC_stats(filter_t *flt, bcf1_t *line)
     for (i=0; i<line->n_allele; i++) CACHED.AF[i] = CACHED.AN ? (double)CACHED.AC[i]/CACHED.AN : 0;
     return 0;
 }
-static void filters_set_ac(filter_t *flt, bcf1_t *line, token_t *tok)
+static void filters_set_ac_af(filter_t *flt, bcf1_t *line, token_t *tok, int is_af)
 {
+    tok->nvalues = 0;
     if ( filters_cache_AC_stats(flt,line) || !CACHED.AN )
-    {
-        tok->nvalues = 0;
         return;
-    }
+
     // Here tok->idx is relative to ALT, i.e. interpreted as VCF's Number=A
+    // Preserve the historical single zero value at sites without ALT.
+    int n = line->n_allele > 1 ? line->n_allele - 1 : 1;
+    int beg = 0, end = n - 1;
     if ( tok->idx>=0 )
     {
-        tok->nvalues = 1;
-        tok->values[0] = tok->idx+1<line->n_allele ? CACHED.AC[tok->idx+1] : 0;
+        if ( tok->idx>=n ) return;
+        beg = end = tok->idx;
     }
-    else if ( line->n_allele==1 )   // no ALT
+    else if ( tok->nidxs && tok->idxs[tok->nidxs-1]>=0 && end>=tok->nidxs )
+        end = tok->nidxs - 1;
+
+    hts_expand(double,end-beg+1,tok->mvalues,tok->values);
+    int i;
+    for (i=beg; i<=end; i++)
     {
-        tok->nvalues = 1;
-        tok->values[0] = 0;
+        if ( tok->idx<0 && i<tok->nidxs && !tok->idxs[i] ) continue;
+        tok->values[tok->nvalues++] = line->n_allele==1 ? 0 : is_af ? CACHED.AF[i+1] : CACHED.AC[i+1];
     }
-    else
-    {
-        int i;
-        hts_expand(double,line->n_allele,tok->mvalues,tok->values);
-        for (i=1; i<line->n_allele; i++)
-            tok->values[i-1] = CACHED.AC[i];
-        tok->nvalues = line->n_allele - 1;
-    }
+}
+static void filters_set_ac(filter_t *flt, bcf1_t *line, token_t *tok)
+{
+    filters_set_ac_af(flt,line,tok,0);
 }
 static void filters_set_an(filter_t *flt, bcf1_t *line, token_t *tok)
 {
@@ -1592,30 +1594,7 @@ static void filters_set_mac(filter_t *flt, bcf1_t *line, token_t *tok)
 }
 static void filters_set_af(filter_t *flt, bcf1_t *line, token_t *tok)
 {
-    if ( filters_cache_AC_stats(flt,line) || !CACHED.AN )
-    {
-        tok->nvalues = 0;
-        return;
-    }
-    // Here tok->idx is relative to ALT, i.e. interpreted as VCF's Number=A
-    if ( tok->idx>=0 )
-    {
-        tok->nvalues = 1;
-        tok->values[0] = tok->idx+1<line->n_allele ? CACHED.AF[tok->idx+1] : 0;
-    }
-    else if ( line->n_allele==1 )   // no ALT
-    {
-        tok->nvalues = 1;
-        tok->values[0] = 0;
-    }
-    else
-    {
-        int i;
-        hts_expand(double,line->n_allele,tok->mvalues,tok->values);
-        for (i=1; i<line->n_allele; i++)
-            tok->values[i-1] = CACHED.AF[i];
-        tok->nvalues = line->n_allele - 1;
-    }
+    filters_set_ac_af(flt,line,tok,1);
 }
 static void filters_set_maf(filter_t *flt, bcf1_t *line, token_t *tok)
 {
@@ -3511,7 +3490,7 @@ static int filters_init1(filter_t *filter, char *str, int len, token_t *tok)
     if ( is_array )
     {
         parse_tag_idx(filter->hdr, is_fmt, tmp.s, tmp.s+is_array, tok);
-        if ( tok->idx==-3 && bcf_hdr_id2length(filter->hdr,BCF_HL_FMT,tok->hdr_id)!=BCF_VL_R )
+        if ( tok->idx==-3 && (!is_fmt || tok->hdr_id<0 || bcf_hdr_id2length(filter->hdr,BCF_HL_FMT,tok->hdr_id)!=BCF_VL_R) )
             error("Error: GT subscripts can be used only with Number=R tags\n");
     }
     else if ( is_fmt ) init_usmpl(filter,tok);
@@ -4165,6 +4144,7 @@ static filter_t *filter_init_(bcf_hdr_t *hdr, const char *str, int exit_on_error
                 }
                 else if ( !out[k].tag ) error("Error: could not parse the expression\n"); // e.g. =~
                 else if ( !strcmp("QUAL",out[k].tag) ) set_missing = 1;
+                else if ( out[k].setter==filters_set_ac || out[k].setter==filters_set_af ) set_missing = 1;
                 if ( set_missing ) { out[j].is_str = 0; out[j].is_missing = 1; bcf_double_set_missing(out[j].values[0]); }
             }
         }
