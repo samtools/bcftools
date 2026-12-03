@@ -428,6 +428,10 @@ run_test(\&test_vcf_view,$opts,in=>'view.multiallelic-ac-af',out=>'view.multiall
 run_test(\&test_vcf_view,$opts,in=>'view.multiallelic-ac-af',out=>'view.multiallelic-ac-af.2.out',args=>q[-H -i'AF[0]<0.2']);
 run_test(\&test_vcf_view,$opts,in=>'view.multiallelic-ac-af',out=>'view.multiallelic-ac-af.3.out',args=>q[-H -i'AC[1]>1']);
 run_test(\&test_vcf_view,$opts,in=>'view.multiallelic-ac-af',out=>'view.multiallelic-ac-af.3.out',args=>q[-H -i'AF[1]>0.2']);
+run_test(\&test_vcf_view,$opts,in=>'view.filter-cache',out=>'view.filter-cache.1.out',args=>q[-H -v snps -i'AC[0]>0']);
+run_test(\&test_vcf_view,$opts,in=>'view.filter-cache',out=>'view.filter-cache.1.out',args=>q[-H -v snps -i'AF[0]>0']);
+run_test(\&test_vcf_view,$opts,in=>'view.filter-cache',out=>'view.filter-cache.1.out',args=>q[-H -v snps -i'SUM(FMT/AD[GT])>15']);
+run_test(\&test_vcf_view,$opts,in=>'view.filter-cache',out=>'view.filter-cache.2.out',args=>q[-H -v snps -e'AC[0]>0']);
 run_test(\&test_vcf_view,$opts,in=>'view.types',out=>'view.types.1.out',args=>q[-Hv ref]);
 run_test(\&test_vcf_view,$opts,in=>'view.types',out=>'view.types.2.out',args=>q[-Hv snps]);
 run_test(\&test_vcf_view,$opts,in=>'view.types',out=>'view.types.3.out',args=>q[-Hv mnps]);

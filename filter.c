@@ -4423,6 +4423,11 @@ int filter_test_ext(filter_t *filter, bcf1_t *rec, const uint8_t **samples, cons
 int filter_test(filter_t *filter, bcf1_t *line, const uint8_t **samples)
 {
     if ( filter->status != FILTER_OK ) error("Error: the caller did not check the filter status\n");
+
+    // New record, empty cache
+    filter->cached_GT.line = NULL;
+    filter->cached_site.line = NULL;
+
     bcf_unpack(line, filter->max_unpack);
 
     int i, nstack = 0;
