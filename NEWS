@@ -20,6 +20,14 @@ Changes affecting specific commands:
       value is missing, and correct FORMAT handling of missing values and sample
       mappings (#2616)
 
+* bcftools concat
+
+    - Speed up concatenation of BGZF-compressed VCF and BCF files by copying
+      compatible compressed blocks without recompression (#2618)
+
+    - Exit with an error on input read or close failures instead of returning
+      success with incomplete output
+
 * bcftools norm
 
     - Add new -A, --deatomize option (#327,#1724,#1886,#1843,#2229,#2438,#2460)

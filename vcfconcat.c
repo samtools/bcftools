@@ -522,7 +522,7 @@ static void check_vcf_line(args_t *args, char *line, const char *fname, kstring_
     char *str = line;
     while ( *str && *str!='\t' ) str++;
     tmp->l = 0;
-    kputsn(line,str-line,tmp);
+    if ( kputsn(line,str-line,tmp)<0 ) error("Failed to allocate memory\n");
     int chr_id = bcf_hdr_name2id(args->out_hdr, tmp->s);
     if ( chr_id<0 ) error("\nThe sequence \"%s\" not defined in the header: %s\n(Quick workaround: index the file.)\n", tmp->s, fname);
     if ( *prev_chr_id!=chr_id )
@@ -553,7 +553,7 @@ static void check_bcf_rec(args_t *args, bcf1_t *line, int *prev_chr_id, int *pre
     *prev_chr_id = line->rid;
 }
 
-// True if the records of a BCF with this header can be written unchanged, i.e. bcf_translate() is a no-op
+// True if bcf_translate() would not remap any contig or tag IDs.
 static int same_bcf_ids(const bcf_hdr_t *dst, const bcf_hdr_t *src)
 {
     int dict, i;
@@ -568,11 +568,12 @@ static int same_bcf_ids(const bcf_hdr_t *dst, const bcf_hdr_t *src)
 }
 
 /*
- * Fast path for plain concatenation: when the input is in the same BGZF-compressed format as the
- * output and its records need no change, the records are still read and checked, but the original
- * compressed blocks are copied to the output instead of being recompressed. Only the data that
- * shares the first block with the header is recompressed. The decompressed output is the same,
- * the BGZF block boundaries differ. Adapted from pasta (https://github.com/DylanCosto/pasta, MIT).
+ * Fast path for plain concatenation of inputs in the output's BGZF-compressed format, with
+ * compatible header IDs and versions for BCF. Records are read and checked before copying the
+ * original compressed blocks. Only record bytes sharing a block with the end of the header are
+ * recompressed; BGZF block boundaries can differ from record-by-record output. Copied BCF records
+ * retain their original encodings, including values that bcf_read() normalizes or repairs.
+ * Adapted from pasta (https://github.com/DylanCosto/pasta, MIT).
  *
  * Returns 1 if the file was written, 0 if it must be processed record by record; the reader
  * and the checking state are then left as they were on entry.
@@ -584,7 +585,12 @@ static int concat_copy_blocks(args_t *args, int ifile, htsFile *fp, bcf_hdr_t *h
     struct stat st;
     if ( fp->format.compression!=bgzf || fp->format.format!=args->out_fh->format.format ) return 0;
     if ( stat(fname,&st)!=0 || !S_ISREG(st.st_mode) ) return 0;    // the file is opened twice
-    if ( fp->format.format==bcf && !same_bcf_ids(args->out_hdr,hdr) ) return 0;
+    if ( fp->format.format==bcf )
+    {
+        if ( !same_bcf_ids(args->out_hdr,hdr) ) return 0;
+        // GT phase bits can have different meanings under different VCF versions.
+        if ( strcmp(bcf_hdr_get_version(args->out_hdr),bcf_hdr_get_version(hdr)) ) return 0;
+    }
 
     // The records start in the current block, after the header
     BGZF *bgzf = hts_get_bgzfp(fp);
@@ -592,12 +598,15 @@ static int concat_copy_blocks(args_t *args, int ifile, htsFile *fp, bcf_hdr_t *h
     int nskip = bgzf->block_length ? 1 : 0;   // if nonzero, this block is recompressed from block_offset on
     int64_t raw_start = bgzf->block_address;
     kstring_t head = {0,0,0};
-    if ( nskip ) kputsn((char*)bgzf->uncompressed_block + bgzf->block_offset, bgzf->block_length - bgzf->block_offset, &head);
+    if ( nskip && kputsn((char*)bgzf->uncompressed_block + bgzf->block_offset, bgzf->block_length - bgzf->block_offset, &head)<0 )
+        error("Failed to allocate memory\n");
 
-    // Read and check all records first, the file is left to the slow path on anything unusual
+    // Read and check all records first; fall back when record-by-record processing is required.
     int saved_prev_chr_id = *prev_chr_id, saved_prev_pos = *prev_pos, ok = 1;
-    int *saved_seen = (int*) malloc(sizeof(int)*args->out_hdr->n[BCF_DT_CTG]);
-    memcpy(saved_seen, args->seen_seq, sizeof(int)*args->out_hdr->n[BCF_DT_CTG]);
+    size_t nseen = args->out_hdr->n[BCF_DT_CTG];
+    int *saved_seen = nseen ? (int*) calloc(nseen,sizeof(int)) : NULL;
+    if ( nseen && !saved_seen ) error("Failed to allocate memory\n");
+    if ( nseen ) memcpy(saved_seen, args->seen_seq, sizeof(int)*nseen);
     if ( fp->format.format==bcf )
     {
         int ret;
@@ -607,7 +616,7 @@ static int concat_copy_blocks(args_t *args, int ifile, htsFile *fp, bcf_hdr_t *h
             if ( line->errcode ) { ok = 0; break; }
             check_bcf_rec(args, line, prev_chr_id, prev_pos);
         }
-        if ( ret < -1 ) ok = 0;
+        if ( ret < -1 ) error("\nFailed to read %s\n", fname);
     }
     else
     {
@@ -625,9 +634,14 @@ static int concat_copy_blocks(args_t *args, int ifile, htsFile *fp, bcf_hdr_t *h
             }
             char *beg = (char*)bgzf->uncompressed_block + off, *end = (char*)bgzf->uncompressed_block + bgzf->block_length;
             char *nl = memchr(beg, '\n', end - beg);
-            if ( !nl ) { kputsn(beg, end - beg, rec); off = bgzf->block_length; continue; }
+            if ( !nl )
+            {
+                if ( kputsn(beg, end - beg, rec)<0 ) error("Failed to allocate memory\n");
+                off = bgzf->block_length;
+                continue;
+            }
             off = nl - (char*)bgzf->uncompressed_block + 1;
-            kputsn(beg, nl - beg, rec);
+            if ( kputsn(beg, nl - beg, rec)<0 ) error("Failed to allocate memory\n");
             if ( rec->l && rec->s[rec->l-1]=='\r' ) { ok = 0; break; }
             check_vcf_line(args, rec->s, fname, tmp, prev_chr_id, prev_pos);
             rec->l = 0;
@@ -638,7 +652,7 @@ static int concat_copy_blocks(args_t *args, int ifile, htsFile *fp, bcf_hdr_t *h
     {
         *prev_chr_id = saved_prev_chr_id;
         *prev_pos = saved_prev_pos;
-        memcpy(args->seen_seq, saved_seen, sizeof(int)*args->out_hdr->n[BCF_DT_CTG]);
+        if ( nseen ) memcpy(args->seen_seq, saved_seen, sizeof(int)*nseen);
         free(saved_seen);
         free(head.s);
         if ( bgzf_seek(bgzf, data_start, SEEK_SET)<0 ) error("\nFailed to seek in %s\n", fname);
@@ -835,9 +849,10 @@ static void concat(args_t *args)
                 ;
             else if ( !fp->is_bin && args->output_type&FT_VCF && !args->out_fh->idx)
             {
+                int ret;
                 line->max_unpack = BCF_UN_STR;
                 // if VCF is on both input and output, avoid VCF to BCF conversion
-                while ( hts_getline(fp, KS_SEP_LINE, &fp->line) >=0 )
+                while ( (ret=hts_getline(fp, KS_SEP_LINE, &fp->line)) >=0 )
                 {
                     char *str = fp->line.s;
 
@@ -860,21 +875,24 @@ static void concat(args_t *args)
                     check_vcf_line(args, fp->line.s, args->fnames[i], &tmp, &prev_chr_id, &prev_pos);
                     if ( vcf_write_line(args->out_fh, &fp->line)!=0 ) error("\nFailed to write %"PRIu64" bytes\n", (uint64_t)fp->line.l);
                 }
+                if ( ret < -1 ) error("\nFailed to read %s\n", args->fnames[i]);
             }
             else
             {
                 // BCF conversion is required
+                int ret;
                 line->max_unpack = 0;
-                while ( bcf_read(fp, hdr, line)==0 )
+                while ( (ret=bcf_read(fp, hdr, line))==0 )
                 {
                     if ( args->sites_only ) bcf_subset(args->out_hdr, line, 0, 0);
                     bcf_translate(args->out_hdr, hdr, line);
                     check_bcf_rec(args, line, &prev_chr_id, &prev_pos);
                     if ( bcf_write(args->out_fh, args->out_hdr, line)!=0 ) error("\nFailed to write\n");
                 }
+                if ( ret < -1 ) error("\nFailed to read %s\n", args->fnames[i]);
             }
             bcf_hdr_destroy(hdr);
-            hts_close(fp);
+            if ( hts_close(fp)!=0 ) error("\nFailed to close %s\n", args->fnames[i]);
             if ( args->verbose )
             {
                 gettimeofday(&t1, NULL);

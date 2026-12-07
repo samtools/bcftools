@@ -1039,6 +1039,7 @@ run_test(\&test_vcf_concat,$opts,in=>['concat.5.a','concat.5.b','concat.5.c'],ou
 run_test(\&test_vcf_concat,$opts,in=>['concat.5.a','concat.5.b','concat.5.c'],out=>'concat.5.3.out',do_bcf=>1,args=>'-G -a -D');
 run_test(\&test_vcf_concat,$opts,in=>['concat.7.a','concat.7.b','concat.7.c'],out=>'concat.7.out',do_bcf=>0,args=>'');
 run_test(\&test_vcf_concat,$opts,in=>['concat.7.a','concat.7.b','concat.7.c'],out=>'concat.7.out',do_bcf=>1,args=>'');
+run_test(\&test_vcf_concat,$opts,in=>['concat.8.a','concat.8.b.bcf'],out=>'concat.8.out',do_bcf=>0,args=>'');
 run_test(\&test_vcf_reheader,$opts,in=>'reheader',out=>'reheader.1.out',header=>'reheader.hdr');
 run_test(\&test_vcf_reheader,$opts,in=>'reheader',out=>'reheader.2.out',samples=>'reheader.samples');
 run_test(\&test_vcf_reheader,$opts,in=>'reheader',out=>'reheader.2.out',args=>'-N {PATH}/reheader.samples');
@@ -2373,6 +2374,12 @@ sub test_vcf_concat
     my ($files,$vcfs);
     for my $file (@{$args{in}})
     {
+        # Preserve prebuilt BCF encodings that would be normalized by conversion.
+        if ( $file =~ /\.bcf$/ )
+        {
+            $files .= " $$opts{path}/$file";
+            next;
+        }
         $vcfs .= " $$opts{path}/$file.vcf";
         if ( $args{do_bcf} )
         {
@@ -2385,6 +2392,25 @@ sub test_vcf_concat
             bgzip_tabix_vcf($opts,$file);
             $files .= " $$opts{tmp}/$file.vcf.gz";
         }
+    }
+    if ( $args{corrupt} )
+    {
+        my @files;
+        for my $file (split(' ',$files))
+        {
+            my $fname = "$$opts{tmp}/concat.corrupt." . scalar @files;
+            cmd("cp $file $fname");
+            # Corrupt the last data block's CRC, leaving the header and EOF intact.
+            open(my $fh,'+<',$fname) or error("$fname: $!");
+            binmode($fh);
+            seek($fh,-36,2) or error("Could not seek in $fname: $!");
+            read($fh,my $crc,1)==1 or error("Could not read $fname: $!");
+            seek($fh,-1,1) or error("Could not seek in $fname: $!");
+            print {$fh} chr(ord($crc)^1) or error("Could not write $fname: $!");
+            close($fh) or error("Could not close $fname: $!");
+            push @files,$fname;
+        }
+        $files = join(' ',@files);
     }
     test_cmd($opts,%args,cmd=>"$$opts{bin}/bcftools concat --no-version $args{args} $files");
     test_cmd($opts,%args,cmd=>"$$opts{bin}/bcftools concat -Ob $args{args} $files | $$opts{bin}/bcftools view | grep -v ^##bcftools_");
