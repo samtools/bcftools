@@ -3,6 +3,56 @@
 
 Changes affecting the whole of bcftools, or multiple commands:
 
+* The `-i/-e` filtering expressions, query format strings, and
+  +fill-tags expressions
+
+    - Add an optional sample selection expression to MAX, MIN, AVG, MEAN,
+      MEDIAN, STDEV, and SUM (#2444)
+
+    - Fixed a bug where explicit allele subscripts of AC[], AF[] were ignored.
+      The bug was introduced in bcftools 1.24 (#2623)
+
+Changes affecting specific commands:
+
+* bcftools annotate
+
+    - Fix a bug where later overlapping annotations are ignored when an earlier
+      value is missing, and correct FORMAT handling of missing values and sample
+      mappings (#2616)
+
+* bcftools concat
+
+    - Speed up concatenation of BGZF-compressed VCF and BCF files by copying
+      compatible compressed blocks without recompression (#2618)
+
+    - Exit with an error on input read or close failures instead of returning
+      success with incomplete output
+
+* bcftools norm
+
+    - Add new -A, --deatomize option (#327,#1724,#1886,#1843,#2229,#2438,#2460)
+
+* bcftools query
+
+    - Fix `query -f '%TGT'` and `'%IUPACGT'` to work with sites with 64 or more
+      ALT alleles (#2613)
+
+* bcftools roh
+
+    - Fix --estimate-AF with -s/-S so that requesting frequencies from all samples
+      actually does as advertised
+
+    - Prevent out-of-bounds INFO AF access, including with --include-noalt;
+      handle missing AF values and reject invalid frequencies. Prevent a crash in
+      GT-only mode when a record lacks usable GT data.
+
+    - New option --noalt-PL to set the default PL at ALT=. sites with --include-noalt
+
+
+## Release 1.25 (27th October 2026)
+
+Changes affecting the whole of bcftools, or multiple commands:
+
 * New option `--progress[=INT]` in `mpileup`, `norm` and `view` to periodically
   print the current position (CHR:POS) to stderr, indicating how far a long-running
   command has progressed (#2559)
@@ -22,6 +72,11 @@ Changes affecting specific commands:
 
     - To comply with the VCF specification, the INFO/MQ output tag is now declared
       as Type=Float rather than Type=Integer
+
+    - Fix a segfault occurring when --gvcf is combined with --keep-alts (#2224)
+
+    - Extend the option `-*, --keep-unseen-allele` to keep the <*> or <NON_REF>
+      allele if no other ALT remains (-*), or to keep it at all sites (-**)
 
 * bcftools csq
 
@@ -132,6 +187,10 @@ Changes affecting specific commands:
 * bcftools sort
 
     - Add --threads and, in --verbose 4 mode or higher, print elapsed time
+
+    - Fix assertion failures and coordinate truncation when sorting VCF records with
+      positions beyond the signed 32-bit range. Also fix detection of temporary-file
+      read/write errors (#2043)
 
 
 

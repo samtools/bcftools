@@ -586,6 +586,7 @@ static int setter_filter(args_t *args, bcf1_t *line, annot_col_t *col, void *dat
     annot_line_t *tab = (annot_line_t*) data;
     if ( tab->cols[col->icol][0]=='.' && !tab->cols[col->icol][1] ) // don't overwrite with a missing value unless asked
     {
+        if ( !(col->replace & CARRY_OVER_MISSING) ) return 1;
         if ( (col->replace & CARRY_OVER_MISSING) && (col->replace & (REPLACE_ALL|REPLACE_NON_MISSING)) ) bcf_update_filter(args->hdr_out,line,NULL,0);
         return 0;
     }
@@ -639,7 +640,7 @@ static int vcf_setter_filter(args_t *args, bcf1_t *line, annot_col_t *col, void 
 static int setter_pos(args_t *args, bcf1_t *line, annot_col_t *col, void *data)
 {
     annot_line_t *tab = (annot_line_t*) data;
-    if ( tab->cols[col->icol] && tab->cols[col->icol][0]=='.' && !tab->cols[col->icol][1] ) return 0; // don't replace with "."
+    if ( tab->cols[col->icol] && tab->cols[col->icol][0]=='.' && !tab->cols[col->icol][1] ) return 1; // don't replace with "."
     char *tmp;
     int pos = strtol(tab->cols[col->icol], &tmp, 10);
     if ( tmp==tab->cols[col->icol] )
@@ -662,7 +663,7 @@ static int setter_id(args_t *args, bcf1_t *line, annot_col_t *col, void *data)
     //      .   y       y        -c +ID, -c ID
     //
     annot_line_t *tab = (annot_line_t*) data;
-    if ( tab->cols[col->icol] && tab->cols[col->icol][0]=='.' && !tab->cols[col->icol][1] ) return 0; // don't replace with "."
+    if ( tab->cols[col->icol] && tab->cols[col->icol][0]=='.' && !tab->cols[col->icol][1] ) return 1; // don't replace with "."
     if ( col->replace & SET_OR_APPEND ) return bcf_add_id(args->hdr_out,line,tab->cols[col->icol]);
     if ( !(col->replace & REPLACE_MISSING) ) return bcf_update_id(args->hdr_out,line,tab->cols[col->icol]);
 
@@ -734,6 +735,7 @@ static int setter_qual(args_t *args, bcf1_t *line, annot_col_t *col, void *data)
     char *str = tab->cols[col->icol];
     if ( str[0]=='.' && str[1]==0 ) // don't overwrite with a missing value unless asked
     {
+        if ( !(col->replace & CARRY_OVER_MISSING) ) return 1;
         if ( (col->replace & CARRY_OVER_MISSING) && (col->replace & (REPLACE_ALL|REPLACE_NON_MISSING)) ) bcf_float_set_missing(line->qual);
         return 0;
     }
@@ -764,6 +766,7 @@ static int setter_info_flag(args_t *args, bcf1_t *line, annot_col_t *col, void *
     char *str = tab->cols[col->icol];
     if ( str[0]=='.' && str[1]==0 ) // don't overwrite with a missing value unless asked
     {
+        if ( !(col->replace & CARRY_OVER_MISSING) ) return 1;
         if ( (col->replace & CARRY_OVER_MISSING) && (col->replace & (REPLACE_ALL|REPLACE_NON_MISSING)) ) bcf_update_info_flag(args->hdr_out,line,col->hdr_key_dst,NULL,0);
         return 0;
     }
@@ -1527,7 +1530,7 @@ static int core_setter_format_int(args_t *args, bcf1_t *line, annot_col_t *col, 
             //       x  .     .    -TAG              .. REPLACE_NON_MISSING
             if ( col->replace & REPLACE_NON_MISSING ) { if ( dst[0]==bcf_int32_missing ) continue; }
             else if ( col->replace & REPLACE_MISSING ) { if ( dst[0]!=bcf_int32_missing ) continue; }
-            else if ( col->replace & REPLACE_ALL ) { if ( src[0]==bcf_int32_missing ) continue; }
+            else if ( (col->replace & REPLACE_ALL) && !(col->replace & CARRY_OVER_MISSING) ) { if ( src[0]==bcf_int32_missing ) continue; }
             for (j=0; j<nvals; j++) dst[j] = src[j];
             for (; j<ndst; j++) dst[j] = bcf_int32_vector_end;
         }
@@ -1545,7 +1548,7 @@ static int core_setter_format_int(args_t *args, bcf1_t *line, annot_col_t *col, 
             if ( args->sample_map[i]==-1 ) use_new_ann = 0;
             else if ( col->replace & REPLACE_NON_MISSING ) { if ( ori[0]==bcf_int32_missing ) use_new_ann = 0; }
             else if ( col->replace & REPLACE_MISSING ) { if ( ori[0]!=bcf_int32_missing ) use_new_ann = 0; }
-            else if ( col->replace & REPLACE_ALL ) { if ( ann[0]==bcf_int32_missing ) use_new_ann = 0; }
+            else if ( (col->replace & REPLACE_ALL) && !(col->replace & CARRY_OVER_MISSING) ) { if ( ann[0]==bcf_int32_missing ) use_new_ann = 0; }
             if ( !use_new_ann )
             {
                 for (j=0; j<ndst; j++) dst[j] = ori[j];
@@ -1593,7 +1596,7 @@ static int core_setter_format_real(args_t *args, bcf1_t *line, annot_col_t *col,
             float *dst = args->tmpf2 + ndst*i;
             if ( col->replace & REPLACE_NON_MISSING ) { if ( bcf_float_is_missing(dst[0]) ) continue; }
             else if ( col->replace & REPLACE_MISSING ) { if ( !bcf_float_is_missing(dst[0]) ) continue; }
-            else if ( col->replace & REPLACE_ALL ) { if ( bcf_float_is_missing(src[0]) ) continue; }
+            else if ( (col->replace & REPLACE_ALL) && !(col->replace & CARRY_OVER_MISSING) ) { if ( bcf_float_is_missing(src[0]) ) continue; }
             for (j=0; j<nvals; j++) dst[j] = src[j];
             for (; j<ndst; j++) bcf_float_set_vector_end(dst[j]);
         }
@@ -1611,7 +1614,7 @@ static int core_setter_format_real(args_t *args, bcf1_t *line, annot_col_t *col,
             if ( args->sample_map[i]==-1 ) use_new_ann = 0;
             else if ( col->replace & REPLACE_NON_MISSING ) { if ( bcf_float_is_missing(ori[0]) ) use_new_ann = 0; }
             else if ( col->replace & REPLACE_MISSING ) { if ( !bcf_float_is_missing(ori[0]) ) use_new_ann = 0; }
-            else if ( col->replace & REPLACE_ALL ) { if ( bcf_float_is_missing(ann[0]) ) use_new_ann = 0; }
+            else if ( (col->replace & REPLACE_ALL) && !(col->replace & CARRY_OVER_MISSING) ) { if ( bcf_float_is_missing(ann[0]) ) use_new_ann = 0; }
             if ( !use_new_ann )
             {
                 for (j=0; j<ndst; j++) dst[j] = ori[j];
@@ -1654,10 +1657,24 @@ static int core_setter_format_str(args_t *args, bcf1_t *line, annot_col_t *col, 
 
         if ( col->replace & REPLACE_NON_MISSING ) { if ( (*dst)[0]=='.' && (*dst)[1]==0 ) continue; }
         else if ( col->replace & REPLACE_MISSING ) { if ( (*dst)[0]!='.' || (*dst)[1]!=0 ) continue; }
-        else if ( col->replace & REPLACE_ALL ) { if ( (*src)[0]=='.' && (*src)[1]==0 ) continue; }
+        else if ( (col->replace & REPLACE_ALL) && !(col->replace & CARRY_OVER_MISSING) ) { if ( (*src)[0]=='.' && (*src)[1]==0 ) continue; }
         *dst = *src;
     }
     return bcf_update_format_string(args->hdr_out,line,col->hdr_key_dst,(const char**)args->tmpp2,nsmpl);
+}
+static int format_is_missing(args_t *args, annot_col_t *col, annot_line_t *tab)
+{
+    // A wholly missing row must not finish the column or overwrite existing samples.
+    if ( col->replace & CARRY_OVER_MISSING ) return 0;
+    int i;
+    for (i=0; i<bcf_hdr_nsamples(args->hdr_out); i++)
+    {
+        int isrc = args->sample_map ? args->sample_map[i] : i;
+        if ( isrc < 0 ) continue;
+        char *str = tab->cols[col->icol+isrc];
+        if ( str[0]!='.' || str[1] ) return 0;
+    }
+    return 1;
 }
 static int setter_format_int(args_t *args, bcf1_t *line, annot_col_t *col, void *data)
 {
@@ -1666,6 +1683,7 @@ static int setter_format_int(args_t *args, bcf1_t *line, annot_col_t *col, void 
     annot_line_t *tab = (annot_line_t*) data;
     if ( col->icol+args->nsmpl_annot > tab->ncols )
         error("Incorrect number of values for %s at %s:%"PRId64"\n",col->hdr_key_src,bcf_seqname(args->hdr,line),(int64_t) line->pos+1);
+    if ( format_is_missing(args,col,tab) ) return 1;
     int nvals = count_vals(tab,col->icol,col->icol+args->nsmpl_annot);
     hts_expand(int32_t,nvals*args->nsmpl_annot,args->mtmpi,args->tmpi);
 
@@ -1705,6 +1723,7 @@ static int setter_format_real(args_t *args, bcf1_t *line, annot_col_t *col, void
     annot_line_t *tab = (annot_line_t*) data;
     if ( col->icol+args->nsmpl_annot > tab->ncols )
         error("Incorrect number of values for %s at %s:%"PRId64"\n",col->hdr_key_src,bcf_seqname(args->hdr,line),(int64_t) line->pos+1);
+    if ( format_is_missing(args,col,tab) ) return 1;
     int nvals = count_vals(tab,col->icol,col->icol+args->nsmpl_annot);
     hts_expand(float,nvals*args->nsmpl_annot,args->mtmpf,args->tmpf);
 
@@ -1745,6 +1764,7 @@ static int setter_format_str(args_t *args, bcf1_t *line, annot_col_t *col, void 
     annot_line_t *tab = (annot_line_t*) data;
     if ( col->icol+args->nsmpl_annot > tab->ncols )
         error("Incorrect number of values for %s at %s:%"PRId64"\n",col->hdr_key_src,bcf_seqname(args->hdr,line),(int64_t) line->pos+1);
+    if ( format_is_missing(args,col,tab) ) return 1;
 
     char needle[] = {':',0};
     int ismpl;
@@ -2101,8 +2121,14 @@ static int init_sample_map(args_t *args, bcf_hdr_t *src, bcf_hdr_t *dst)
     {
         args->nsmpl_annot = bcf_hdr_nsamples(dst);
 
-        // tab annotation file, expecting that all samples are present: sample map not needed
-        if ( !src ) return 0;
+        // Use the same replacement logic for tabular annotations with and without -s.
+        if ( !src )
+        {
+            args->nsample_map = bcf_hdr_nsamples(dst);
+            args->sample_map = (int*) malloc(sizeof(int)*args->nsample_map);
+            for (i=0; i<args->nsample_map; i++) args->sample_map[i] = i;
+            return 0;
+        }
 
         int nmatch = 0;
         for (i=0; i<bcf_hdr_nsamples(src); i++)
@@ -2235,7 +2261,8 @@ static char *set_replace_mode(char *ss, int *replace)
         else break;
         ss++;
     }
-    if ( !mode ) mode = REPLACE_ALL;
+    // Carrying missing values is independent of which destination values to replace.
+    if ( !(mode & (REPLACE_MISSING|REPLACE_NON_MISSING|SET_OR_APPEND)) ) mode |= REPLACE_ALL;
 // is exactly one bit set?
 //    if ( mode && !(mode && ((mode & mode-1) == 0)) )
     *replace = mode;
@@ -2857,27 +2884,69 @@ static void rename_chrs(args_t *args, char *fname)
 {
     int n, i;
     char **map = hts_readlist(fname, 1, &n);
-    if ( !map ) error("Could not read: %s\n", fname);
+    if ( !map || !n ) error("Could not read chr name mappings: %s\n", fname);
+
+    // Rename the keys in the contig dictionary rather than only the cached hdr->id[] names, otherwise
+    // the next bcf_hdr_sync() restores the old names. To allow swaps (e.g. chrA->chrB and chrB->chrA),
+    // all old keys are removed first and the new keys inserted afterwards; the header is then synced
+    // because kh_put() can rehash the dictionary, invalidating the pointers cached in hdr->id[].
+    bcf_hdr_t *hdr = args->hdr_out;
+    int nctg = hdr->n[BCF_DT_CTG];
+    char **new_name = (char**) calloc(nctg, sizeof(*new_name));
+    if ( nctg && !new_name ) error("Could not allocate memory\n");
     for (i=0; i<n; i++)
     {
         char *ss = map[i];
         while ( *ss && !isspace_c(*ss) ) ss++;
         if ( !*ss ) error("Could not parse: %s\n", fname);
         *ss = 0;
-        int rid = bcf_hdr_name2id(args->hdr_out, map[i]);
-        bcf_hrec_t *hrec = bcf_hdr_get_hrec(args->hdr_out, BCF_HL_CTG, "ID", map[i], NULL);
-        if ( !hrec ) continue;  // the sequence not present
-        int j = bcf_hrec_find_key(hrec, "ID");
-        assert( j>=0 );
-        free(hrec->vals[j]);
+        int rid = bcf_hdr_name2id(hdr, map[i]);
+        if ( rid<0 ) continue;  // the sequence not present
         ss++;
         while ( *ss && isspace_c(*ss) ) ss++;
+        if ( !*ss ) error("Missing destination chromosome name in %s\n", fname);
         char *se = ss;
         while ( *se && !isspace_c(*se) ) se++;
         *se = 0;
-        hrec->vals[j] = strdup(ss);
-        args->hdr_out->id[BCF_DT_CTG][rid].key = hrec->vals[j];
+        free(new_name[rid]);
+        new_name[rid] = strdup(ss);
+        if ( !new_name[rid] ) error("Failed to allocate memory\n");
     }
+
+    vdict_t *d = (vdict_t*) hdr->dict[BCF_DT_CTG];
+    bcf_idinfo_t *vals = (bcf_idinfo_t*) calloc(nctg, sizeof(*vals));
+    if ( nctg && !vals ) error("Could not allocate memory\n");
+    for (i=0; i<nctg; i++)
+    {
+        if ( !new_name[i] ) continue;
+        khint_t k = kh_get(vdict, d, hdr->id[BCF_DT_CTG][i].key);
+        assert( k != kh_end(d) );
+        vals[i] = kh_val(d, k);
+        char *old_key = (char*) kh_key(d, k);
+        kh_del(vdict, d, k);
+        free(old_key);
+    }
+    for (i=0; i<nctg; i++)
+    {
+        if ( !new_name[i] ) continue;
+        int ret;
+        khint_t k = kh_put(vdict, d, new_name[i], &ret);
+        if ( ret < 0 ) error("Failed to rename the sequence to %s\n", new_name[i]);
+        if ( ret == 0 ) error("Cannot rename to \"%s\", the sequence already exists in the header\n", new_name[i]);
+        kh_val(d, k) = vals[i];
+
+        bcf_hrec_t *hrec = vals[i].hrec[0];
+        int j = bcf_hrec_find_key(hrec, "ID");
+        assert( j>=0 );
+        free(hrec->vals[j]);
+        hrec->vals[j] = strdup(new_name[i]);
+        if ( !hrec->vals[j] ) error("Could not allocate memory\n");
+    }
+    hdr->dirty = 1;
+    if ( bcf_hdr_sync(hdr) < 0 ) error_errno("[%s] Failed to sync header", __func__);
+
+    free(vals);
+    free(new_name);     // the strings are now owned by the dictionary
     for (i=0; i<n; i++) free(map[i]);
     free(map);
 }
@@ -2916,6 +2985,7 @@ static int rename_annots_init1(args_t *args, rename_tag_t *map)
     char *rmme;
     rmme = strdup(ori_tag); free(map->old_tag); map->old_tag = ori_tag = rmme;
     rmme = strdup(new_tag); free(map->new_tag); map->new_tag = new_tag = rmme;
+    if ( !ori_tag || !new_tag ) error("Failed to allocate memory\n");
 
     map->old_id = bcf_hdr_id2int(args->hdr_out, BCF_DT_ID, ori_tag);
     if ( map->old_id < 0 ) return -1;
@@ -2945,6 +3015,7 @@ static int rename_annots_init1(args_t *args, rename_tag_t *map)
         char *old_hrec_key = old_hrec->vals[j];
         char *old_dict_key = (char*) kh_key(d, k);
         char *new_dict_key = strdup(new_tag);
+        if ( !new_dict_key ) error("Failed to allocate memory\n");
 
         kh_del(vdict, d, k);
         free(old_dict_key);
@@ -2957,9 +3028,15 @@ static int rename_annots_init1(args_t *args, rename_tag_t *map)
         kh_val(d, k) = val;
 
         char *new_hrec_key = strdup(new_tag);
+        if ( !new_hrec_key ) error("Failed to allocate memory\n");
         free(old_hrec_key);
         old_hrec->vals[j] = new_hrec_key;
-        args->hdr_out->id[BCF_DT_ID][map->old_id].key = new_hrec_key;
+
+        // kh_put() above can rehash the dictionary, invalidating the value pointers cached in
+        // hdr->id[], and the renamed entry now lives in a different bucket anyway. Sync before
+        // anything (the next iteration, or bcf_update_*() when processing records) reads them.
+        args->hdr_out->dirty = 1;
+        if ( bcf_hdr_sync(args->hdr_out) < 0 ) error_errno("[%s] Failed to sync header", __func__);
     }
     else
     {
@@ -3053,8 +3130,8 @@ static void rename_annots_info(bcf1_t *rec, bcf_info_t *info, int new_id)
     if ( old_sz == new_sz )
     {
         if ( new_sz == BCF_BT_INT8 ) p[1] = (uint8_t)new_id;
-        else if ( new_sz == BCF_BT_INT16 ) i16_to_le(new_id, p);
-        else i32_to_le(new_id, p);
+        else if ( new_sz == BCF_BT_INT16 ) i16_to_le(new_id, p + 1);
+        else i32_to_le(new_id, p + 1);
         return;
     }
 
@@ -3325,7 +3402,10 @@ static void init_data(args_t *args)
                 args->mark_sites,args->mark_sites_logic==MARK_LISTED?"":"not ",args->mark_sites);
     }
 
+    // Finish header additions before the rename initializers read cached metadata.
     if (args->record_cmd_line) bcf_hdr_append_version(args->hdr_out, args->argc, args->argv, "bcftools_annotate");
+    else if ( bcf_hdr_sync(args->hdr_out) < 0 ) error_errno("[%s] Failed to sync header", __func__);
+
     if ( !args->drop_header )
     {
         if ( args->rename_chrs ) rename_chrs(args, args->rename_chrs);
@@ -3591,6 +3671,7 @@ static int annotate_from_regidx(args_t *args, bcf1_t *line)
     for (j=0; j<args->ncols; j++) args->cols[j].done = 0;
     if ( regidx_overlap(args->tgt_idx, bcf_seqname(args->hdr,line),line->pos,line->pos+line->rlen-1, args->tgt_itr) )
     {
+        hts_pos_t vcf_beg = line->pos;
         hts_pos_t vcf_end = line->pos + line->rlen - 1;
         while ( regitr_overlap(args->tgt_itr) )
         {
@@ -3602,7 +3683,7 @@ static int annotate_from_regidx(args_t *args, bcf1_t *line)
             // Check min overlap
             int len_ann = tmp->end - tmp->start + 1;
             int len_vcf = line->rlen;
-            int isec = (tmp->end < vcf_end ? tmp->end : vcf_end) - (tmp->start > line->pos ? tmp->start : line->pos) + 1;
+            int isec = (tmp->end < vcf_end ? tmp->end : vcf_end) - (tmp->start > vcf_beg ? tmp->start : vcf_beg) + 1;
             assert( isec > 0 );
             if ( args->min_overlap_ann && args->min_overlap_ann > (float)isec/len_ann ) continue;
             if ( args->min_overlap_vcf && args->min_overlap_vcf > (float)isec/len_vcf ) continue;

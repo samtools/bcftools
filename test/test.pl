@@ -124,6 +124,7 @@ run_test(\&test_vcf_merge,$opts,in=>['merge.gvcf.5.a','merge.gvcf.5.b'],out=>'me
 run_test(\&test_vcf_merge,$opts,in=>['merge.gvcf.5.a','merge.gvcf.5.b'],out=>'merge.gvcf.5.1.out',args=>'--gvcf - --merge none');
 run_test(\&test_vcf_merge,$opts,in=>['merge.gvcf.11.a','merge.gvcf.11.b','merge.gvcf.11.c'],out=>'merge.gvcf.11.1.out',args=>'--gvcf -');
 # run_test(\&test_vcf_merge_big,$opts,in=>'merge_big.1',out=>'merge_big.1.1',nsmpl=>79000,nfiles=>79,nalts=>486,args=>'');   # commented out for speed
+run_test(\&test_vcf_query,$opts,in=>'query.many-alts',out=>'query.many-alts.out',args=>q[-f '%CHROM\\t%POS[\\t%GT\\t%TGT\\t%IUPACGT]\\n']);
 run_test(\&test_vcf_query,$opts,in=>'filter.regex',out=>'filter.regex.1.out',args=>q[-f '%ID \\t %ANN' -i'ANN~"MODIFIER"']);
 run_test(\&test_vcf_query,$opts,in=>'filter.regex',out=>'filter.regex.2.out',args=>q[-f '%ID \\t %ANN' -i'ANN!~"MODIFIER"']);
 run_test(\&test_vcf_query,$opts,in=>'filter.regex',out=>'filter.regex.3.out',args=>q[-f '%ID \\t %ANN' -e'ANN~"MODIFIER"']);
@@ -146,6 +147,19 @@ run_test(\&test_vcf_query,$opts,in=>'query.func.1',out=>'query.func.1.1.out',arg
 run_test(\&test_vcf_query,$opts,in=>'query.func.1',out=>'query.func.1.2.out',args=>q[-f '%CHROM:%POS\\t[%AD ]\\t%SUM(FORMAT/AD)']);
 run_test(\&test_vcf_query,$opts,in=>'query.func.1',out=>'query.func.1.3.out',args=>q[-f '%CHROM:%POS\\t[%AD ]\\t[ %SUM(FORMAT/AD)]']);
 run_test(\&test_vcf_query,$opts,in=>'query.func.1',out=>'query.func.1.4.out',args=>q[-f '%CHROM:%POS\\t[%AD ]\\t[ %sSUM(FORMAT/AD)]']);
+run_test(\&test_vcf_query,$opts,in=>'query.func.samples',out=>'query.func.samples.1.out',args=>q[-f '%POS %MEAN(FMT/DP) %MEAN(FMT/DP,GT!="mis") %AVG(FMT/DP,GT!="mis") %MEDIAN(FMT/DP,GT!="mis") %MIN(FMT/DP,GT!="mis") %MAX(FMT/DP,GT!="mis") %SUM(FMT/DP,GT!="mis") %STDEV(FMT/DP,GT!="mis")']);
+run_test(\&test_vcf_query,$opts,in=>'query.func.samples',out=>'query.func.samples.2.out',args=>q[-f '%POS %MEAN(FMT/DP,GT!="mis" & FMT/GQ>=20) %MEAN(FMT/DP+2,(GT!="mis" & FMT/GQ>=20)) %SUM(FMT/AD,GT!="mis") %MEAN(sSUM(FMT/AD),GT!="mis") %SUM(FMT/AD[0,2:0,1],GT!="mis") %MEAN(FMT/DP,QUAL>20)']);
+run_test(\&test_vcf_query,$opts,in=>'query.func.samples',out=>'query.func.samples.3.out',args=>q[-s D,A -f '%POS %MEAN(FMT/DP,GT!="mis") %MEAN(FMT/DP)']);
+run_test(\&test_vcf_query,$opts,in=>'query.func.samples',out=>'query.func.samples.4.out',args=>q[-i 'MEAN(FMT/DP,GT!="mis")>=10' -f '%POS[ %SAMPLE] %MEAN(FMT/DP,GT="mis") %MEAN(FMT/DP,GT!="mis")']);
+run_test(\&test_vcf_query,$opts,in=>'query.func.samples',out=>'query.func.samples.5.out',args=>q[-i 'GT="mis"' -f '%POS[ %SAMPLE] %MEAN(FMT/DP,GT!="mis")']);
+run_test(\&test_vcf_query,$opts,in=>'query.func.samples',out=>'query.func.samples.5.out',args=>q[-e 'GT!="mis"' -f '%POS[ %SAMPLE] %MEAN(FMT/DP,GT!="mis")']);
+run_test(\&test_vcf_query,$opts,in=>'query.func.samples',out=>'query.func.samples.6.out',args=>q[-f '%POS %MEAN(FMT/DP,GT="het" | FMT/GQ<20) %MEAN(FMT/DP,GT="het" || FMT/GQ<20) %MEAN(FMT/DP,ID~"^[^)]*$" & QUAL>20 & GT!="mis")']);
+run_test(\&test_vcf_query,$opts,in=>'query.func.samples',out=>'query.func.samples.7.out',args=>q[-i 'SUM(FMT/DP,GT!="mis")+SUM(FMT/DP,GT="mis")>100' -f '%POS %MEAN(FMT/DP,FMT/DP>MEAN(FMT/DP,GT!="mis"))']);
+for my $expr ('MEAN(FMT/DP,)','MEAN(,GT!="mis")','MEAN(FMT/DP,GT!="mis",FMT/GQ>20)','sMEAN(FMT/DP,GT!="mis")')
+{
+    run_test(\&test_vcf_query,$opts,in=>'query.func.samples',args=>"-f '%$expr'",expected_failure=>1,expected_error=>'Could not parse|Sample selection');
+}
+run_test(\&test_vcf_query,$opts,in=>'query.func.samples',args=>q[-f '%MEAN(QUAL,GT!="mis")'],expected_failure=>1,expected_error=>'Sample selection requires a numeric FORMAT expression');
 run_test(\&test_vcf_query,$opts,in=>'query.string',out=>'query.string.1.out',args=>q[-f '%CHROM\\t%POS\\t%CLNREVSTAT\\n' -i'CLNREVSTAT="criteria_provided,_conflicting_interpretations"']);
 run_test(\&test_vcf_query,$opts,in=>'query.string',out=>'query.string.1.out',args=>q[-f '%CHROM\\t%POS\\t%CLNREVSTAT\\n' -i'CLNREVSTAT="criteria_provided" || CLNREVSTAT="_conflicting_interpretations"']);
 run_test(\&test_vcf_query,$opts,in=>'query.string',out=>'query.string.2.out',args=>q[-f '%CHROM\\t%POS\\t%CLNREVSTAT\\n' -i'CLNREVSTAT="criteria_provided" && CLNREVSTAT="_conflicting_interpretations"']);
@@ -298,6 +312,24 @@ run_test(\&test_vcf_query,$opts,in=>'query.header',out=>'query.98.out',args=>q[-
 run_test(\&test_vcf_query,$opts,in=>'query.header',out=>'query.98.2.out',args=>q[-HH -f'%CHROM %POS[ %SAMPLE][ %DP][ %GT]']);
 run_test(\&test_vcf_query,$opts,in=>'query.filter-or',out=>'query.filter-or.1.out',args=>q[-f'[%SAMPLE %DP\\n]' -i'DP=1 || DP=2']);
 run_test(\&test_vcf_query,$opts,in=>'query.filter-or',out=>'query.filter-or.2.out',args=>q[-f'[%SAMPLE %DP\\n]' -i'DP=1 |  DP=2']);
+# JOIN: reconstruct overlapping or touching variants; unphased calls use a heuristic.
+run_test(\&test_atomize_join,$opts);
+run_test(\&test_atomize_join_issues,$opts);
+run_test(\&test_atomize_join_summary,$opts);
+run_test(\&test_vcf_norm,$opts,in=>'atomize.join.multiallelic',out=>'atomize.join.multiallelic.out',args=>'-A all');
+run_test(\&test_vcf_norm,$opts,in=>'atomize.join.adjacent_phased_snvs',out=>'atomize.join.adjacent_phased_snvs.out',args=>'-A all');
+run_test(\&test_vcf_norm,$opts,in=>'atomize.join.adjacent_snvs_no_gt',out=>'atomize.join.adjacent_snvs_no_gt.out',args=>'-A all');
+run_test(\&test_vcf_norm,$opts,in=>'atomize.join.adjacent_unphased_limitation',out=>'atomize.join.adjacent_unphased_limitation.out',args=>'-A all');
+run_test(\&test_vcf_norm,$opts,in=>'atomize.join.biallelic_snvs',out=>'atomize.join.biallelic_snvs.out',args=>'-A all');
+run_test(\&test_vcf_norm,$opts,in=>'atomize.join.fully_missing_genotype',out=>'atomize.join.fully_missing_genotype.out',args=>'-A all');
+run_test(\&test_vcf_norm,$opts,in=>'atomize.join.gap_between_snvs_control',out=>'atomize.join.gap_between_snvs_control.out',args=>'-A all');
+run_test(\&test_vcf_norm,$opts,in=>'atomize.join.indel_snv_overlap',out=>'atomize.join.indel_snv_overlap.out',args=>'-A all');
+run_test(\&test_vcf_norm,$opts,in=>'atomize.join.multicontig_boundary',out=>'atomize.join.multicontig_boundary.out',args=>'-A all');
+run_test(\&test_vcf_norm,$opts,in=>'atomize.join.phased_multisample',out=>'atomize.join.phased_multisample.out',args=>'-A all');
+run_test(\&test_vcf_norm,$opts,in=>'atomize.join.unphased_multisample_limitation',out=>'atomize.join.unphased_multisample_limitation.out',args=>'-A all');
+run_test(\&test_vcf_norm,$opts,in=>'atomize.join.unphased_overlap_caveat',out=>'atomize.join.unphased_overlap_caveat.out',args=>'-A all');
+run_test(\&test_vcf_norm,$opts,in=>'atomize.join.unphased_compound_het',out=>'atomize.join.unphased_compound_het.out',args=>'-A all');
+run_test(\&test_vcf_norm,$opts,in=>'atomize.join.mixed_format',out=>'atomize.join.mixed_format.out',args=>'-A all');
 run_test(\&test_vcf_norm,$opts,in=>'norm.atom-multiallelic',out=>'norm.atom-multiallelic.out',args=>qq[-a --atom-overlaps .]);
 run_test(\&test_vcf_norm,$opts,in=>'norm.letter-case.2',out=>'norm.letter-case.2.1.out',args=>qq[-m +any]);
 run_test(\&test_vcf_norm,$opts,in=>'norm.letter-case.1',fai=>'norm.letter-case.1',out=>'norm.letter-case.1.1.out',args=>qq[-c e]);
@@ -392,6 +424,19 @@ run_test(\&test_vcf_norm,$opts,in=>'norm.split.merge',out=>'norm.split.merge.5.o
 run_test(\&test_vcf_norm,$opts,in=>'norm.merge.4',out=>'norm.merge.4.1.out',args=>'-m +any');
 run_test(\&test_vcf_norm,$opts,in=>'norm.merge.4',out=>'norm.merge.4.2.out',args=>'-m +both');
 run_test(\&test_cmd,$opts,out=>'norm.progress.1.out',cmd=>"$$opts{bin}/bcftools norm --progress=0 -m- $$opts{path}/norm.vcf 2>&1 >/dev/null | grep '^\\[progress\\]'");
+run_test(\&test_vcf_view,$opts,in=>'view.multiallelic-ac-af',out=>'view.multiallelic-ac-af.1.out',args=>q[-H -i'AC[0]>0']);
+run_test(\&test_vcf_view,$opts,in=>'view.multiallelic-ac-af',out=>'view.multiallelic-ac-af.2.out',args=>q[-H -i'AF[0]<0.2']);
+run_test(\&test_vcf_view,$opts,in=>'view.multiallelic-ac-af',out=>'view.multiallelic-ac-af.3.out',args=>q[-H -i'AC[1]>1']);
+run_test(\&test_vcf_view,$opts,in=>'view.multiallelic-ac-af',out=>'view.multiallelic-ac-af.3.out',args=>q[-H -i'AF[1]>0.2']);
+run_test(\&test_vcf_query,$opts,in=>'filter.ac-af-subscripts',out=>'filter.ac-af-subscripts.2.out',args=>q[-f'%POS\\n' -i'AC[1-1]>1']);
+run_test(\&test_vcf_query,$opts,in=>'filter.ac-af-subscripts',out=>'filter.ac-af-subscripts.2.out',args=>q[-f'%POS\\n' -i'AF[1-]>0.2']);
+run_test(\&test_vcf_query,$opts,in=>'filter.ac-af-subscripts',out=>'filter.ac-af-subscripts.1.out',args=>q[-f'%POS\\n' -i'SUM(AC[0,2])=4 && SUM(AF[0,2])=0.5']);
+run_test(\&test_vcf_query,$opts,in=>'filter.ac-af-subscripts',out=>'filter.ac-af-subscripts.3.out',args=>q[-f'%POS\\n' -i'AC[99]="." && AF[99]="." && EXPECTED_AC[99]="." && EXPECTED_AF[99]="."']);
+run_test(\&test_vcf_query,$opts,in=>'filter.ac-af-subscripts',args=>q[-f'%POS\\n' -i'AC[GT]>0'],expected_failure=>1,expected_error=>'GT subscripts can be used only with Number=R tags');
+run_test(\&test_vcf_view,$opts,in=>'view.filter-cache',out=>'view.filter-cache.1.out',args=>q[-H -v snps -i'AC[0]>0']);
+run_test(\&test_vcf_view,$opts,in=>'view.filter-cache',out=>'view.filter-cache.1.out',args=>q[-H -v snps -i'AF[0]>0']);
+run_test(\&test_vcf_view,$opts,in=>'view.filter-cache',out=>'view.filter-cache.1.out',args=>q[-H -v snps -i'SUM(FMT/AD[GT])>15']);
+run_test(\&test_vcf_view,$opts,in=>'view.filter-cache',out=>'view.filter-cache.2.out',args=>q[-H -v snps -e'AC[0]>0']);
 run_test(\&test_vcf_view,$opts,in=>'view.types',out=>'view.types.1.out',args=>q[-Hv ref]);
 run_test(\&test_vcf_view,$opts,in=>'view.types',out=>'view.types.2.out',args=>q[-Hv snps]);
 run_test(\&test_vcf_view,$opts,in=>'view.types',out=>'view.types.3.out',args=>q[-Hv mnps]);
@@ -481,6 +526,12 @@ run_test(\&test_vcf_head,$opts,in=>'mpileup.2.vcf',in_nheaders=>22);
 run_test(\&test_vcf_head2,$opts,in=>'mpileup.2',out=>'head.1.out',args=>'-s0');
 run_test(\&test_vcf_head2,$opts,in=>'mpileup.2',out=>'head.2.out',args=>'-s1');
 run_test(\&test_vcf_head2,$opts,in=>'mpileup.2',out=>'head.3.out',args=>'-s2 -h2');
+run_test(\&test_vcf_call,$opts,in=>'call.gvcf.1',out=>'call.gvcf.1.1.out',args=>'-m -g 3 -A -**');
+run_test(\&test_vcf_call,$opts,in=>'call.gvcf.1',out=>'call.gvcf.1.2.out',args=>'-m -g 3 -A -*');
+run_test(\&test_vcf_call,$opts,in=>'call.gvcf.1',out=>'call.gvcf.1.3.out',args=>'-m -g 3 -A');
+run_test(\&test_vcf_call,$opts,in=>'call.gvcf.1',out=>'call.gvcf.1.4.out',args=>'-m -g 3');
+run_test(\&test_vcf_call,$opts,in=>'call.gvcf.1',out=>'call.gvcf.1.5.out',args=>'-m -g 3 -*');
+run_test(\&test_vcf_call,$opts,in=>'call.gvcf.1',out=>'call.gvcf.1.5.out',args=>'-m -g 3 -**');
 run_test(\&test_vcf_call,$opts,in=>'samples',out=>'samples.1.out',args=>'-m -s sample1');
 run_test(\&test_vcf_call,$opts,in=>'samples',out=>'samples.1.out',args=>'-m -s ^sample2,sample3');
 run_test(\&test_vcf_call,$opts,in=>'samples',out=>'samples.2.out',args=>'-m -s sample3');
@@ -596,6 +647,8 @@ run_test(\&test_vcf_filter,$opts,in=>'filter.1',out=>'filter.40.out',args=>q[--s
 run_test(\&test_vcf_filter,$opts,in=>'filter.1',out=>'filter.41.out',args=>q[--soft-filter xxx --mask 2:1005-1008 --mask-overlap 1]);
 run_test(\&test_vcf_filter,$opts,in=>'filter.1',out=>'filter.42.out',args=>q[--soft-filter xxx --mask 2:1005-1008 --mask-overlap 2]);
 run_test(\&test_vcf_filter,$opts,in=>'filter.1',out=>'filter.43.out',args=>q[--soft-filter xxx --mask ^2:1005-1008]);
+run_test(\&test_vcf_sort,$opts,in=>'sort.big2',out=>'sort.big2.1.out',args=>q[-m 10],pipe=>q[grep -v '^#' | cut -f3],do=>'vcf');
+run_test(\&test_vcf_sort,$opts,in=>'sort.big2',out=>'sort.big2.1.out',args=>q[-m 1M],pipe=>q[grep -v '^#' | cut -f3],do=>'vcf');
 run_test(\&test_vcf_sort,$opts,in=>'sort',out=>'sort.out',args=>q[-m 0],fmt=>'%CHROM\\t%POS\\t%REF,%ALT\\n');
 run_test(\&test_vcf_sort,$opts,in=>'sort',out=>'sort.out',args=>q[-m 1000],fmt=>'%CHROM\\t%POS\\t%REF,%ALT\\n');
 run_test(\&test_vcf_regions,$opts,in=>'regions');
@@ -689,6 +742,22 @@ run_test(\&test_vcf_annotate,$opts,in=>'annotate28',tab=>'annots28',out=>'annota
 run_test(\&test_vcf_annotate,$opts,in=>'annotate',out=>'annotate.33.out',args=>'-m XXX');
 run_test(\&test_vcf_annotate,$opts,in=>'annotate34',tab=>'annots34',out=>'annotate34.out',args=>q[-c CHROM,FROM,TO,INFO/END -H '##INFO=<ID=END,Number=1,Type=Integer,Description="End coordinate in reference for SV">']);
 run_test(\&test_vcf_annotate,$opts,in=>'annots-mark',bed=>'annots-mark',out=>'annots-mark.1.out',args=>q[-c CHROM,FROM,TO -m TAG]);
+# Missing annotations must leave the column available for later overlapping rows (#2616).
+run_test(\&test_vcf_annotate,$opts,in=>'annotate.flag',tab=>'annotate.flag',out=>'annotate.flag.1.out',args=>'-c CHROM,FROM,TO,A,B');
+run_test(\&test_vcf_annotate,$opts,in=>'annotate.missing-first',tab=>'annotate.missing-first',out=>'annotate.missing-first.1.out',args=>'-c CHROM,POS,REF,ALT,ID,QUAL,FILTER,A,B,INT,FLT,STR,-,FMT/FI,FMT/FF,FMT/FS');
+run_test(\&test_vcf_annotate,$opts,in=>'annotate.missing-first',bed=>'annotate.missing-first',out=>'annotate.missing-first.1.out',args=>'-c CHROM,FROM,TO,ID,QUAL,FILTER,A,B,INT,FLT,STR,-,FMT/FI,FMT/FF,FMT/FS');
+run_test(\&test_vcf_annotate,$opts,in=>'annotate.missing-first',tab=>'annotate.missing-first',out=>'annotate.missing-first.2.out',args=>'-c CHROM,POS,REF,ALT,ID,.QUAL,.FILTER,.A,.B,.INT,.FLT,.STR,-,.FMT/FI,.FMT/FF,.FMT/FS');
+run_test(\&test_vcf_annotate,$opts,in=>'annotate.missing-first',bed=>'annotate.missing-first',out=>'annotate.missing-first.2.out',args=>'-c CHROM,FROM,TO,ID,.QUAL,.FILTER,.A,.B,.INT,.FLT,.STR,-,.FMT/FI,.FMT/FF,.FMT/FS');
+run_test(\&test_vcf_annotate,$opts,in=>'annotate.missing-first',tab=>'annotate.missing-first',out=>'annotate.missing-first.1.out',args=>'-c CHROM,POS,REF,ALT,ID,QUAL,FILTER,A,B,INT,FLT,STR,-,FMT/FI,FMT/FF,FMT/FS -s FIRST,SECOND');
+run_test(\&test_vcf_annotate,$opts,in=>'annotate.missing-first',bed=>'annotate.missing-first',out=>'annotate.missing-first.1.out',args=>'-c CHROM,FROM,TO,ID,QUAL,FILTER,A,B,INT,FLT,STR,-,FMT/FI,FMT/FF,FMT/FS -s FIRST,SECOND');
+run_test(\&test_vcf_annotate,$opts,in=>'annotate.missing-first',tab=>'annotate.missing-first',out=>'annotate.missing-first.3.out',args=>'-c CHROM,POS,REF,ALT,ID,QUAL,FILTER,A,B,INT,FLT,STR,-,FMT/FI,FMT/FF,FMT/FS -s SECOND,FIRST');
+run_test(\&test_vcf_annotate,$opts,in=>'annotate.missing-first',bed=>'annotate.missing-first',out=>'annotate.missing-first.3.out',args=>'-c CHROM,FROM,TO,ID,QUAL,FILTER,A,B,INT,FLT,STR,-,FMT/FI,FMT/FF,FMT/FS -s SECOND,FIRST');
+run_test(\&test_vcf_annotate,$opts,in=>'annotate.missing-first',tab=>'annotate.missing-first',out=>'annotate.missing-first.6.out',args=>'-c CHROM,POS,REF,ALT,ID,.QUAL,.FILTER,.A,.B,.INT,.FLT,.STR,-,.FMT/FI,.FMT/FF,.FMT/FS -s SECOND,FIRST');
+run_test(\&test_vcf_annotate,$opts,in=>'annotate.missing-first',bed=>'annotate.missing-first',out=>'annotate.missing-first.6.out',args=>'-c CHROM,FROM,TO,ID,.QUAL,.FILTER,.A,.B,.INT,.FLT,.STR,-,.FMT/FI,.FMT/FF,.FMT/FS -s SECOND,FIRST');
+run_test(\&test_vcf_annotate,$opts,in=>'annotate.missing-first',tab=>'annotate.missing-first',out=>'annotate.missing-first.4.out',args=>'-c CHROM,POS,REF,ALT,ID,QUAL,FILTER,A,B,INT,FLT,STR,-,FMT/FI,-,FMT/FF,-,FMT/FS,- -s FIRST');
+run_test(\&test_vcf_annotate,$opts,in=>'annotate.missing-first',bed=>'annotate.missing-first',out=>'annotate.missing-first.4.out',args=>'-c CHROM,FROM,TO,ID,QUAL,FILTER,A,B,INT,FLT,STR,-,FMT/FI,-,FMT/FF,-,FMT/FS,- -s FIRST');
+run_test(\&test_vcf_annotate,$opts,in=>'annotate.missing-first',tab=>'annotate.missing-first',out=>'annotate.missing-first.5.out',args=>'-c CHROM,POS,REF,ALT,-,-,-,-,-,-,-,-,-POS');
+run_test(\&test_vcf_annotate,$opts,in=>'annotate.missing-first',bed=>'annotate.missing-first',out=>'annotate.missing-first.5.out',args=>'-c CHROM,FROM,TO,-,-,-,-,-,-,-,-,-POS');
 run_test(\&test_vcf_plugin,$opts,in=>'checkploidy',out=>'checkploidy.out',cmd=>'+check-ploidy --no-version');
 run_test(\&test_vcf_plugin,$opts,in=>'checkploidy.2',out=>'checkploidy.2.out',cmd=>'+check-ploidy --no-version');
 run_test(\&test_vcf_plugin,$opts,in=>'checkploidy.2',out=>'checkploidy.3.out',cmd=>'+check-ploidy --no-version',args=>'-- -m');
@@ -733,6 +802,8 @@ run_test(\&test_vcf_plugin,$opts,in=>'fill-tags-context',out=>'fill-tags-context
 run_test(\&test_vcf_plugin,$opts,in=>'fill-tags.MAC-MAF',out=>'fill-tags.MAC-MAF.1.out',cmd=>'+fill-tags --no-version',args=>q[-- -S {PATH}/fill-tags.3.smpl -t 'MAC:1=MAC' | grep -v ^#]);
 run_test(\&test_vcf_plugin,$opts,in=>'fill-tags.MAC-MAF',out=>'fill-tags.MAC-MAF.1.out',cmd=>'+fill-tags --no-version',args=>q[-- -S {PATH}/fill-tags.3.smpl -t 'MAC:1=int(MAF*AN)' | grep -v ^#]);
 run_test(\&test_vcf_plugin,$opts,in=>'query.func.1',out=>'fill-tags.func.1.out',cmd=>'+fill-tags --no-version',args=>q[-- -t 'FMT/AB:1=float(FMT/AD[*:0] / ssum(FMT/AD[*]))' | grep -v ^#]);
+run_test(\&test_vcf_plugin,$opts,in=>'query.func.samples',out=>'fill-tags.func.samples.out',cmd=>'+fill-tags --no-version',args=>q[-- -t 'AVG:1=MEAN(FMT/DP,GT!="mis"),MED:1=MEDIAN(FMT/DP,GT!="mis" & FMT/GQ>=20),AD:1=SUM(FMT/AD,GT!="mis")']);
+run_test(\&test_vcf_plugin,$opts,in=>'query.func.samples',out=>'fill-tags.func.samples.2.out',cmd=>'+fill-tags --no-version',args=>q[-- -S {PATH}/query.func.samples.txt -t 'AVG:1=MEAN(FMT/DP,GT!="mis")']);
 run_test(\&test_vcf_plugin,$opts,in=>'fmissing',out=>'fmissing.1.out',cmd=>'+fill-tags --no-version',args=>q[-- -S {PATH}/fmissing.txt -t 'F_MISSING' | grep -v ^#]);
 run_test(\&test_vcf_plugin,$opts,in=>'fmissing',out=>'fmissing.1.out',cmd=>'+fill-tags --no-version',args=>q[-- -S {PATH}/fmissing.txt -t 'F_MISSING:1=F_PASS(GT="mis")' | grep -v ^#]);
 run_test(\&test_vcf_plugin,$opts,in=>'fmissing',out=>'fmissing.2.out',cmd=>'+fill-tags --no-version',args=>q[-- -S {PATH}/fmissing.txt -t 'N_MISSING:1=int(N_PASS(GT="mis"))' | grep -v ^#]);
@@ -983,6 +1054,9 @@ run_test(\&test_vcf_concat,$opts,in=>['concat.5.a','concat.5.b','concat.5.c'],ou
 run_test(\&test_vcf_concat,$opts,in=>['concat.5.a','concat.5.b','concat.5.c'],out=>'concat.5.2.out',do_bcf=>1,args=>'-l --ligate-force');
 run_test(\&test_vcf_concat,$opts,in=>['concat.5.a','concat.5.b','concat.5.c'],out=>'concat.5.3.out',do_bcf=>0,args=>'-G -a -D');
 run_test(\&test_vcf_concat,$opts,in=>['concat.5.a','concat.5.b','concat.5.c'],out=>'concat.5.3.out',do_bcf=>1,args=>'-G -a -D');
+run_test(\&test_vcf_concat,$opts,in=>['concat.7.a','concat.7.b','concat.7.c'],out=>'concat.7.out',do_bcf=>0,args=>'');
+run_test(\&test_vcf_concat,$opts,in=>['concat.7.a','concat.7.b','concat.7.c'],out=>'concat.7.out',do_bcf=>1,args=>'');
+run_test(\&test_vcf_concat,$opts,in=>['concat.8.a','concat.8.b.bcf'],out=>'concat.8.out',do_bcf=>0,args=>'');
 run_test(\&test_vcf_reheader,$opts,in=>'reheader',out=>'reheader.1.out',header=>'reheader.hdr');
 run_test(\&test_vcf_reheader,$opts,in=>'reheader',out=>'reheader.2.out',samples=>'reheader.samples');
 run_test(\&test_vcf_reheader,$opts,in=>'reheader',out=>'reheader.2.out',args=>'-N {PATH}/reheader.samples');
@@ -1105,6 +1179,7 @@ run_test(\&test_mpileup,$opts,in=>[qw(iupac)],out=>'mpileup/iupac.1.out',ref=>'i
 run_test(\&test_mpileup,$opts,in=>[qw(mpileup.1 mpileup.2 mpileup.3)],out=>'mpileup/mpileup.12.out',args=>q[-r17:100-102,17:102-103,17:103-104,17:104-105,17:100-105],test_list=>1);
 run_test(\&test_mpileup,$opts,in=>[qw(mpileup.1 mpileup.2 mpileup.3)],out=>'mpileup/mpileup.1.out',args=>q[-r17:100-150 -a -AD],test_list=>1);
 run_test(\&test_mpileup,$opts,in=>[qw(mpileup.1 mpileup.2 mpileup.3)],out=>'mpileup/mpileup.2.out',args=>q[-a DP,DV -r17:100-600 -a -AD]); # test files from samtools mpileup test suite
+run_test(\&test_mpileup,$opts,in=>[qw(mpileup.1 mpileup.2 mpileup.3)],out=>'mpileup/mpileup.13.out',args=>q[-a DP,DV -r17:100-600 -a -AD -s HG00101,HG00102 -L 2147483647]);
 run_test(\&test_mpileup,$opts,in=>[qw(mpileup.1)],out=>'mpileup/mpileup.3.out',args=>q[-B --ff 0x14 -r17:1050-1060 -a -AD]); # test file converted to vcf from samtools mpileup test suite
 run_test(\&test_mpileup,$opts,in=>[qw(mpileup.1 mpileup.2 mpileup.3)],out=>'mpileup/mpileup.4.out',args=>q[-a DP,DPR,DV,DP4,INFO/DPR,SP,-AD -r17:100-600]); #test files from samtools mpileup test suite
 run_test(\&test_mpileup,$opts,in=>[qw(mpileup.1 mpileup.2 mpileup.3)],out=>'mpileup/mpileup.5.out',args=>q[-a DP,AD,ADF,ADR,SP,INFO/AD,INFO/ADF,INFO/ADR -r17:100-600]);
@@ -1172,6 +1247,9 @@ run_test(\&test_roh,$opts,in=>'roh.1',out=>'roh.1.2.out',args=>q[    -G30 --AF-d
 run_test(\&test_roh,$opts,in=>'roh.1',out=>'roh.1.3.out',args=>q[    -G30 --AF-dflt 0.4 -r 1:100174876-100318245 --ignore-homref]);
 run_test(\&test_roh,$opts,in=>'roh.1',out=>'roh.1.3.out',args=>q[    -G30 --AF-dflt 0.4 -r 1:100174876-100318245 --ignore-homref --include-noalt]);
 run_test(\&test_roh,$opts,in=>'roh.1',out=>'roh.1.4.out',args=>q[    -G30 --AF-dflt 0.4 -r 1:100174876-100318245 --include-noalt]);
+run_test(\&test_roh,$opts,in=>'roh.noalt',out=>'roh.noalt.1.out',args=>q[-s TARGET --AF-dflt 0.5]);
+run_test(\&test_roh,$opts,in=>'roh.noalt',out=>'roh.noalt.2.out',args=>q[-s TARGET --AF-dflt 0.5 --include-noalt]);
+run_test(\&test_roh,$opts,in=>'roh.noalt',out=>'roh.noalt.3.out',args=>q[-s TARGET --AF-dflt 0.5 --include-noalt -G30]);
 run_test(\&test_gtcheck,$opts,in=>'gtcheck.gvcf.a',gts=>'gtcheck.gvcf.b',out=>'gtcheck.gvcf.1.out',args=>q[--keep-refs]);
 run_test(\&test_gtcheck,$opts,in=>'gtcheck.gvcf.b',gts=>'gtcheck.gvcf.a',out=>'gtcheck.gvcf.1.out',args=>q[--keep-refs]);
 run_test(\&test_gtcheck,$opts,in=>'gtcheck.gvcf.a',gts=>'gtcheck.gvcf.b',out=>'gtcheck.gvcf.2.out',args=>q[]);
@@ -1398,6 +1476,8 @@ sub test_cmd
     if ( $args{expected_failure} )
     {
         if ( !$ret ) { failed($opts,$test,"Expected failure but the test returned $ret$err"); }
+        elsif ( exists($args{expected_error}) && $err !~ /$args{expected_error}/ )
+        { failed($opts,$test,"Expected diagnostic '$args{expected_error}', got $err"); }
         else { passed($opts,$test,"ok, expected non-zero status"); }
         return;
     }
@@ -1734,6 +1814,235 @@ sub test_vcf_convert_tsv2vcf
     test_cmd($opts,%args,cmd=>"$$opts{bin}/bcftools convert --no-version $params --tsv2vcf $$opts{path}/$args{in}");
     test_cmd($opts,%args,cmd=>"$$opts{bin}/bcftools convert -Ou $params --tsv2vcf $$opts{path}/$args{in} | $$opts{bin}/bcftools view | grep -v ^##bcftools_");
 }
+sub test_atomize_join
+{
+    my ($opts) = @_;
+    my $fasta = "$$opts{tmp}/join.fa";
+    open my $ref,'>',$fasta or error("$fasta: $!");
+    print $ref ">2\nCAAAT\n";
+    close $ref;
+    # Expectations are haplotype sequences computed from the input, not snapshots
+    # of the implementation. Keep failures specific so a crash cannot pass.
+    my @tests = (
+        [ 'combined-GT00', 'A', "10 ATCT A 0/0\n12 CT TC 0/0", "10 ATCT . 0/0\n"],
+        [ 'combined-GT10', 'A', "10 ATCT A 1|0\n12 CT TC 0|1", "10 ATCT A,ATTC 1|2\n"],
+        [ 'combined-GT01', 'A', "10 ATCT A 0|1\n12 CT TC 1|0", "10 ATCT ATTC,A 1|2\n"],
+        [ 'combined-GT01-unphased', 'A', "10 ATCT A 0/1\n12 CT TC 0/1", "10 ATCT ATTC,A 1/2\n"],
+        [ 'unphased-overlapping-trans', 'A', "10 ATCT A 0/1\n12 CT TC 0/1", "10\tATCT\tATTC,A\t1/2\n" ],
+        [ 'unphased-overlapping-trans-reversed', 'A', "10 ATCT A 1/0\n12 CT TC 1/0", "10\tATCT\tATTC,A\t1/2\n" ],
+        [ 'unphased-overlapping-no-copy', 'A', "10 ATCT A 1/1\n12 CT TC 0/1", undef, '', 'cannot assign unphased ALT copies' ],
+        [ 'unphased-overlapping-phased-conflict', 'A', "10 ATCT A 0|1\n12 CT TC 0|1", undef, '', 'conflicting overlapping alleles' ],
+        [ 'unphased-overlapping-multiallelic', 'A', "10 AT A 0/1\n11 T G,C 1/2", undef, '', 'cannot assign unphased ALT copies' ],
+        [ 'unphased-overlapping-triploid', 'A', "10 AT A 0/0/1\n11 T G,C 0/1/2", "10\tAT\tAG,AC,A\t1/2/3\n" ],
+        [ 'unphased-overlapping-group-duplicates', 'A', "10 ATCT A 0/1\n12 CT TC 0/1\n12 CT TC 1/0", "10\tATCT\tATTC,A\t1/2\n" ],
+        [ 'unphased-joint-position-assignment', 'A', "10 AT CG,CA 1/2\n11 T A 0/1\n11 TG T 0/1\n11 TG T 1/0", "10\tATG\tCG,CAG\t1/2\n" ],
+        [ 'unphased-overlapping-compatible', 'A', "10 AT CG 0/1\n11 T G 0/1", "10\tAT\tCG\t0/1\n" ],
+        [ 'multiallelic-unphased', 'A', "10 A C,G 1/2\n11 T C 0/0", "10\tAT\tCT,GT\t1/2\n" ],
+        [ 'mixed-ploidy', 'A B C', "10 A C 1 0/1 0|1|1\n11 T G 1 1/1 1|0|1", "10\tAT\tCG,AG,CT\t1\t2/1\t2|3|1\n" ],
+        [ 'partial-phase', 'A', "10 A C 0|1/0\n11 T G 0|0/1", "10\tAT\tCG\t0/0/1\n" ],
+        [ 'missing-adjacent', 'A B', "10 A C 0|1 ./.\n11 T G .|1 ./.", "10\tAT\tCG\t.|1\t./.\n" ],
+        [ 'missing-covered', 'A', "10 AT C 1|0\n11 T G .|0", "10\tAT\tC\t1|0\n" ],
+        [ 'anchor-substitution', 'A', "10 A C 1|0\n10 AT A 1|0", "10\tAT\tC\t1|0\n" ],
+        [ 'anchor-insertion', 'A', "10 A C 1|0\n10 A AT 1|0", "10\tA\tCT\t1|0\n" ],
+        [ 'duplicate-edit', 'A', "10 AT A 1|0\n10 AT A 1|0", "10\tAT\tA\t1|0\n" ],
+        [ 'duplicate-unphased', 'A', "10 A C 0/1\n10 A C 1/0", "10\tA\tC\t0/1\n" ],
+        [ 'duplicate-hom-alt', 'A', "10 A C 1/1\n10 A C 1/1", "10\tA\tC\t1/1\n" ],
+        [ 'duplicate-multisample', 'A B C', "10 A C 0/1 1/1 1\n10 A C 1/0 1/1 1", "10\tA\tC\t0/1\t1/1\t1\n" ],
+        [ 'duplicate-separated', 'A', "10 A C 0/1\n10 A G 0/1\n10 A C 1/0", "10\tA\tG,C\t1/2\n" ],
+        [ 'reuse-block-buffers', 'A B',
+          "10 A C 0/1 1\n10 A C 1/0 1\n11 T G 0/0 0\n20 A C,G 1|2 0|1\n21 T G 0|0 1|0\n30 A C 0 0/1\n31 T G 0 0/0\n40 A C ./. .\n41 T G ./. .\n50 A C 0/1 1\n50 A C 1/0 1\n51 T G 0/0 0",
+          "10\tAT\tCT\t0/1\t1\n20\tAT\tCT,GT,AG\t1|2\t3|1\n30\tAT\tCT\t0\t0/1\n40\tAT\t.\t./.\t.\n50\tAT\tCT\t0/1\t1\n" ],
+        [ 'mixed-case', 'A', "10 at a 1|0\n10 AT A 1|0", "10\tAT\tA\t1|0\n" ],
+        [ 'missing-overlap-tail', 'A', "10 ACGT A 1|.\n11 C T .|1", "10\tACGT\tA,ATGT\t1|2\n" ],
+        [ 'star-overlap-tail', 'A', "10 ACGT A,* 1|2\n11 C T,* 2|1", "10\tACGT\tA,ATGT\t1|2\n" ],
+        [ 'missing-anchor-only', 'A', "10 AT A .|0\n10 A C 1|0", "10\tAT\t.\t.|0\n" ],
+        [ 'star-placeholder', 'A', "10 AT A 1|0\n11 T G,* 2|1", "10\tAT\tA,AG\t1|2\n" ],
+        [ 'all-reference', 'A', "10 A C 0/0\n11 T G 0/0", "10\tAT\t.\t0/0\n" ],
+        [ 'all-missing', 'A', "10 A C ./.\n11 T G ./.", "10\tAT\t.\t./.\n" ],
+        [ 'no-format', 'A', "10 A C .\n11 T G .", "10\tAT\tCG\t.\n", '', undef, 2 ],
+        [ 'monomorphic', '', "10 A .\n11 T .", "10\tAT\t.\n" ],
+        [ 'dedup-no-gt', '', "10 A C\n10 A C", "10\tA\tC\n" ],
+        [ 'symbolic-boundary', '', "10 A C\n11 T <DEL>\n12 G A", "10\tA\tC\n11\tT\t<DEL>\n12\tG\tA\n" ],
+        [ 'breakend-boundary', '', "10 A C\n11 T T]1:50]\n12 G A", "10\tA\tC\n11\tT\tT]1:50]\n12\tG\tA\n" ],
+        [ 'filter-boundary', 'A', "10 A C 1|0\n11 T G 1|0\n12 G A 1|0\n20 A C 1|0\n21 T G 1|0",
+          "10\tA\tC\t1|0\n11\tT\tG\t1|0\n12\tG\tA\t1|0\n20\tA\tC\t1|0\n21\tT\tG\t1|0\n", q[-e 'POS=11 || POS=21'] ],
+        [ 'contig-filter-order', 'A', "10 A C 1|0\n11 T G 1|0\n1:1 G A 1|0",
+          "10\tAT\tCG\t1|0\n1\tG\tA\t1|0\n", q[-e 'CHROM="1"'] ],
+        [ 'realignment-order', 'A', "2 A G 1|0\n4 A AA 0|1", "1\tCA\tCG,CAA\t1|2\n", "-f $fasta" ],
+        [ 'conflicting-snvs', 'A', "10 A C 1|0\n10 A G 1|0", undef, '', 'conflicting overlapping alleles' ],
+        [ 'conflicting-deletion', 'A', "10 AT A 1|0\n11 T G 1|0", undef, '', 'conflicting overlapping alleles' ],
+        [ 'insertion-conflict', 'A', "10 A AT 1|0\n10 A AG 1|0", undef, '', 'conflicting overlapping alleles' ],
+        [ 'empty-allele', 'A', "10 AT A 1|0\n10 AT T 1|0", undef, '', 'empty joined allele' ],
+        [ 'ref-mismatch', '', "10 AT A\n11 C G", undef, '', 'inconsistent REF' ],
+        [ 'too-many-copies', 'A', "10 A C 1/1\n10 A G 0/1", undef, '', 'too many unphased ALT copies' ],
+        [ 'duplicate-conflict', 'A', "10 A C 0/1\n10 A C 1/1", undef, '', 'inconsistent duplicate genotypes' ],
+        [ 'duplicate-multisample-conflict', 'A B', "10 A C 0/1 0/1\n10 A C 1/0 1/1", undef, '', 'inconsistent duplicate genotypes for sample B' ],
+        [ 'ploidy-increase', 'A', "10 A C 1\n11 T G 0/1", undef, '', 'inconsistent ploidy' ],
+        [ 'ploidy-decrease', 'A', "10 A C 0/1\n11 T G 1", undef, '', 'inconsistent ploidy' ],
+        [ 'invalid-unphased-index', 'A', "10 A C 0/2\n11 T G 0/1", undef, '', 'invalid GT allele index' ],
+        [ 'invalid-phased-index', 'A', "10 A C 0|2\n11 T G 0|1", undef, '', 'invalid GT allele index' ],
+        [ 'extra-format', 'A', "10 A C 0|1\n11 T G 0|1:20", "10\tAT\tCG\t0|1\n" ],
+        [ 'missing-format', 'A', "10 A C 0|1\n11 T G .", undef, '', 'all have FORMAT/GT', 1 ],
+        [ 'substitution-contained', 'A', "10 AT CG 1|0\n11 T G 1|0", "10\tAT\tCG\t1|0\n" ],
+        [ 'substitution-extending', 'A', "10 AT CG 1|0\n11 TG GA 1|0", "10\tATG\tCGA\t1|0\n" ],
+        [ 'substitution-same-start', 'A', "10 A C 1|0\n10 AT CG 1|0", "10\tAT\tCG\t1|0\n" ],
+        [ 'substitution-chain', 'A', "10 ACG TTA 1|0\n11 CG TA 1|0\n12 G A 1|0", "10\tACG\tTTA\t1|0\n" ],
+        [ 'substitution-conflict', 'A', "10 AT CG 1|0\n11 T A 1|0", undef, '', 'conflicting overlapping alleles' ],
+        [ 'missing-compatible-identical', 'A', "10 AC GT 1|0\n10 ACG GTG .|0", "10\tACG\t.\t.|0\n" ],
+        [ 'missing-compatible-overlap', 'A', "10 AC GT 1|0\n11 CG TA .|0", "10\tACG\t.\t.|0\n" ],
+        [ 'missing-conflicting-substitution', 'A', "10 AC GT 1|0\n11 CG AA .|0", "10\tACG\tGTG\t1|0\n" ],
+        [ 'missing-identical-indel', 'A', "10 AT A 1|0\n10 ATG AG .|0", "10\tATG\t.\t.|0\n" ],
+        [ 'missing-conflicting-insertion', 'A', "10 A AT 1|0\n10 AC AGC .|0", "10\tAC\tATC\t1|0\n" ],
+        [ 'star-no-gt', '', "10 AT A\n11 T *", undef, '', 'cannot join star alleles without FORMAT/GT' ],
+        [ 'merge-options', 'A', "10 A C 0|1", undef, '-m+', 'Cannot combine' ],
+    );
+    my @snv_tests = (
+        (grep { $_->[0] =~ /^(substitution-|missing-compatible-|missing-conflicting-substitution$)/ } @tests),
+        (grep { $_->[0] =~ /^(multiallelic-unphased|mixed-ploidy|partial-phase|missing-adjacent|all-reference|all-missing|contig-filter-order|filter-boundary|extra-format)$/ } @tests),
+        [ 'snvs-chain', '', "10 A C\n11 T G\n12 G A", "10\tATG\tCGA\n" ],
+        [ 'snvs-gap', '', "10 A C\n12 G A", "10\tA\tC\n12\tG\tA\n" ],
+        [ 'snvs-same-position', 'A', "10 A C 0/1\n10 A G 1/0", "10\tA\tG,C\t1/2\n" ],
+        [ 'snvs-same-position-phased', 'A', "10 A C 1|0\n10 A G 0|1", "10\tA\tC,G\t1|2\n" ],
+        [ 'snvs-same-position-no-gt', '', "10 A C\n10 A G", "10\tA\tC,G\n" ],
+        [ 'snvs-same-position-adjacent', 'A', "10 A C 0/1\n10 A G 1/0\n11 T G 0/0", "10\tAT\tGT,CT\t1/2\n" ],
+        [ 'snvs-insertion-boundary', '', "10 A C\n11 T TG\n12 G A\n20 A C\n21 T G", "10\tA\tC\n11\tT\tTG\n12\tG\tA\n20\tAT\tCG\n" ],
+        [ 'snvs-deletion-boundary', '', "10 A C\n11 TG T\n12 G A", "10\tA\tC\n11\tTG\tT\n12\tG\tA\n" ],
+        [ 'snvs-existing-mnv', '', "10 A C\n11 TG CA\n13 T C", "10\tATGT\tCCAC\n" ],
+        [ 'snvs-adjacent-mnvs', 'A', "10 AT CG 1|0\n12 GT AC 1|0", "10\tATGT\tCGAC\t1|0\n" ],
+        [ 'snvs-overlapping-mnv', 'A', "10 AT CG 1|0\n11 T G 0|1", "10\tAT\tCG,AG\t1|2\n" ],
+        [ 'snvs-mixed-substitutions', 'A', "10 AT CG,AG 1|2\n12 G A 1|0", "10\tATG\tCGA,AGG\t1|2\n" ],
+        [ 'snvs-mnv-indel-boundary', '', "10 AT CG\n12 G GA\n13 T C", "10\tAT\tCG\n12\tG\tGA\n13\tT\tC\n" ],
+        [ 'snvs-mixed-alleles', '', "10 A C\n11 T G,TA\n12 G A", "10\tA\tC\n11\tT\tG,TA\n12\tG\tA\n" ],
+        [ 'snvs-star-boundary', 'A', "10 A C 1|0\n11 T G,* 2|1\n12 G A 1|0", "10\tA\tC\t1|0\n11\tT\tG,*\t2|1\n12\tG\tA\t1|0\n" ],
+        [ 'snvs-reference-boundary', '', "10 A C\n11 T .\n12 G A", "10\tA\tC\n11\tT\t.\n12\tG\tA\n" ],
+        [ 'snvs-symbolic-boundary', '', "10 A C\n11 T <DEL>\n12 G A", "10\tA\tC\n11\tT\t<DEL>\n12\tG\tA\n" ],
+        [ 'snvs-contigs', '', "10 A C\n11 T G\n1:1 G A\n1:2 T C", "10\tAT\tCG\n1\tGT\tAC\n" ],
+        [ 'snvs-non-snv-format', 'A', "10 A C 1|0\n11 T TG 1|0:20\n12 G A 1|0", "10\tA\tC\t1|0\n11\tT\tTG\t1|0\n12\tG\tA\t1|0\n" ],
+    );
+    for my $case ((map { ['all',$_] } @tests), (map { ['snvs',$_] } @snv_tests))
+    {
+        my ($mode,$test_case) = @$case;
+        my ($name,$samples,$rows,$expected,$args,$expected_error,$no_format) = @$test_case;
+        if ( defined $expected )
+        {
+            $expected =~ s/[ \t]+/\t/g;
+            $expected =~ s/\n*\z/\n/;
+        }
+        $args //= '';
+        my $vcf = "$$opts{tmp}/join.$name.vcf";
+        open my $vcf_fh,'>',$vcf or error("$vcf: $!");
+        print $vcf_fh qq[##fileformat=VCFv4.3\n##contig=<ID=2,length=100>\n##contig=<ID=1,length=100>\n];
+        print $vcf_fh qq[##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Depth">\n];
+        print $vcf_fh "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO";
+        print $vcf_fh "\tFORMAT\t",join("\t",split / /,$samples) if length $samples;
+        print $vcf_fh "\n";
+        for my $row (split /\n/,$rows)
+        {
+            my ($pos,$ref,$alt,@sample_gts) = split / /,$row;
+            my $chr = $pos =~ s/^(.*):// ? $1 : '2';
+            print $vcf_fh join("\t",$chr,$pos,'.',$ref,$alt,'.','.','.');
+            if (length $samples)
+            {
+                my $fmt = $row =~ /\d:\d/ ? 'GT:DP' : 'GT';
+                $fmt = '.' if $no_format && ($no_format==2 || $pos==11);
+                print $vcf_fh "\t",join("\t",$fmt,@sample_gts);
+            }
+            print $vcf_fh "\n";
+        }
+        close $vcf_fh;
+        my $cmd = "$$opts{bin}/bcftools norm --no-version --deatomize $mode $args $vcf";
+        if ( defined $expected_error )
+        {
+            test_cmd($opts,out=>"join.regression.out",cmd=>$cmd,exp=>'',expected_failure=>1,expected_error=>$expected_error);
+        }
+        else
+        {
+            test_cmd($opts,out=>"join.regression.out",cmd=>"$cmd | $$opts{bin}/bcftools query -f '%POS\t%REF\t%ALT[\t%GT]\n'",exp=>$expected);
+            test_cmd($opts,out=>"join.regression.out",cmd=>"$$opts{bin}/bcftools view -Ou $vcf | $$opts{bin}/bcftools norm -A $mode $args -Ob | $$opts{bin}/bcftools query -f '%POS\t%REF\t%ALT[\t%GT]\n'",exp=>$expected);
+        }
+    }
+
+    # Exercise the actual atomizer's default star output as well as missing
+    # overlap placeholders, with haploid, diploid and triploid samples.
+    my $vcf = "$$opts{tmp}/join.roundtrip.vcf";
+    for my $alleles (['AT','A,CG'],['ACGT','A,ATGT'],['ACGT','A,ACAGT'])
+    {
+        open my $vcf_fh,'>',$vcf or error("$vcf: $!");
+        print $vcf_fh qq[##fileformat=VCFv4.3\n##contig=<ID=2,length=100>\n];
+        print $vcf_fh qq[##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">\n];
+        print $vcf_fh "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\tA\tB\tC\n";
+        print $vcf_fh "2\t10\t.\t$$alleles[0]\t$$alleles[1]\t.\t.\t.\tGT\t1|2\t1\t0|2|1\n";
+        close $vcf_fh;
+        for my $overlaps (q['*'],'.')
+        {
+            test_cmd($opts,out=>'join.roundtrip.out',
+                cmd=>"$$opts{bin}/bcftools norm -a --atom-overlaps $overlaps $vcf -Ou | $$opts{bin}/bcftools norm -A all -Ob | $$opts{bin}/bcftools query -f '%POS\t%REF\t%ALT[\t%GT]\n'",
+                exp=>"10\t$$alleles[0]\t$$alleles[1]\t1|2\t1\t0|2|1\n");
+        }
+    }
+
+    # Required expressions, short/long forms, and order-independent exclusion
+    # of atomization and deatomization. -a must remain a no-argument flag.
+    for my $args ('-Aall','--deatomize=all','-Asnvs','--deatomize=snvs')
+    {
+        test_cmd($opts,out=>'join.cli.out',
+            cmd=>"$$opts{bin}/bcftools norm $args $vcf | $$opts{bin}/bcftools query -f '%REF\t%ALT[\t%GT]\n'",
+            exp=>"ACGT\tA,ACAGT\t1|2\t1\t0|2|1\n");
+    }
+    test_cmd($opts,out=>'join.cli.out',
+        cmd=>"$$opts{bin}/bcftools norm -aN $vcf -Ou | $$opts{bin}/bcftools norm -A all -Ou | $$opts{bin}/bcftools query -f '%REF\t%ALT[\t%GT]\n'",
+        exp=>"ACGT\tA,ACAGT\t1|2\t1\t0|2|1\n");
+    test_cmd($opts,out=>'join.cli.out',
+        cmd=>"$$opts{bin}/bcftools norm -A snvs $$opts{tmp}/join.snvs-non-snv-format.vcf -Ou | $$opts{bin}/bcftools query -i 'POS=11' -f '%REF\t%ALT[\t%GT\t%DP]\n'",
+        exp=>"T\tTG\t1|0\t20\n");
+}
+
+sub test_atomize_join_issues
+{
+    my ($opts) = @_;
+    # #1724: independent left-alignment makes the two deletions overlap on
+    # haploid sample a4. Keep the unresolved case explicit, with its diagnostic.
+    # Copy the FASTA so the generated index stays in the temporary directory.
+    my $fasta = "$$opts{tmp}/join.issue1724.fa";
+    cmd("cp $$opts{path}/atomize.join.issue1724.fa $fasta");
+    test_cmd($opts,out=>'join.issue1724.out',
+        cmd=>"$$opts{bin}/bcftools norm -f $fasta -A all $$opts{path}/atomize.join.issue1724.vcf",
+        expected_failure=>1,expected_error=>'conflicting overlapping alleles for sample a4 at a1:4');
+
+    # #1886: joining reconstructs called haplotypes, so the unused ALTs in
+    # these two 0/0 records are discarded rather than recovered as multiallelics.
+    test_cmd($opts,out=>'join.issue1886.out',
+        cmd=>"$$opts{bin}/bcftools norm -A all $$opts{path}/atomize.join.issue1886.vcf | $$opts{bin}/bcftools query -f '%CHROM\t%POS\t%REF\t%ALT[\t%GT]\n'",
+        exp=>"chr7\t117559590\tATCT\t.\t0/0\n");
+}
+
+sub test_atomize_join_summary
+{
+    my ($opts) = @_;
+    my $vcf = "$$opts{tmp}/join.summary.vcf";
+    open my $fh,'>',$vcf or error("$vcf: $!");
+    print $fh "##fileformat=VCFv4.3\n##contig=<ID=2,length=100>\n##contig=<ID=1,length=100>\n";
+    print $fh "#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\n";
+    for my $row ('2 10 A C','2 11 T G','2 12 G A','2 20 A C',
+                 '2 30 A C','2 31 T TG','2 32 G A','2 40 A C','2 41 T <DEL>',
+                 '1 10 A C','1 11 T G')
+    {
+        my ($chr,$pos,$ref,$alt) = split / /,$row;
+        print $fh join("\t",$chr,$pos,'.',$ref,$alt,'.','.','.'),"\n";
+    }
+    close $fh;
+    # Count merged output records, not consumed inputs. Include singletons,
+    # variant-type and contig boundaries, excluded records, and the EOF flush.
+    for my $case (['all','',3,0],['snvs','',2,0],
+                  ['all',q[-e 'POS=11'],1,2],['snvs',q[-e 'POS=11'],0,2])
+    {
+        my ($mode,$args,$njoined,$nexcluded) = @$case;
+        test_cmd($opts,out=>'join.summary.out',
+            cmd=>"$$opts{bin}/bcftools norm -A $mode $args $vcf -o $$opts{tmp}/join.summary.out.vcf 2>$$opts{tmp}/join.summary.log && grep '^Lines' $$opts{tmp}/join.summary.log",
+            exp=>"Lines   total/split/joined/realigned/mismatch_removed/dup_removed/skipped:\t11/0/$njoined/0/0/0/$nexcluded\n");
+    }
+}
+
 sub test_vcf_norm
 {
     my ($opts,%args) = @_;
@@ -1871,9 +2180,13 @@ sub test_vcf_filter
 sub test_vcf_sort
 {
     my ($opts,%args) = @_;
-    my $pipe = "$$opts{bin}/bcftools query -f '$args{fmt}'";
-    test_cmd($opts,%args,cmd=>"$$opts{bin}/bcftools sort $args{args} $$opts{path}/$args{in}.vcf | $pipe");
-    test_cmd($opts,%args,cmd=>"$$opts{bin}/bcftools sort -Ob $args{args} $$opts{path}/$args{in}.vcf | $$opts{bin}/bcftools view | $pipe");
+    my $pipe = '';
+    if ( exists($args{fmt}) ) { $pipe = "| $$opts{bin}/bcftools query -f '$args{fmt}'"; }
+    elsif ( exists($args{pipe}) ) { $pipe = "| $args{pipe}"; }
+    my $do_vcf = exists($args{do}) && $args{do} ne 'vcf' ? 0 : 1;
+    my $do_bcf = exists($args{do}) && $args{do} ne 'bcf' ? 0 : 1;
+    test_cmd($opts,%args,cmd=>"$$opts{bin}/bcftools sort $args{args} $$opts{path}/$args{in}.vcf $pipe") unless !$do_vcf;
+    test_cmd($opts,%args,cmd=>"$$opts{bin}/bcftools sort -Ob $args{args} $$opts{path}/$args{in}.vcf | $$opts{bin}/bcftools view $pipe") unless !$do_bcf;
 }
 sub test_vcf_regions
 {
@@ -2079,6 +2392,12 @@ sub test_vcf_concat
     my ($files,$vcfs);
     for my $file (@{$args{in}})
     {
+        # Preserve prebuilt BCF encodings that would be normalized by conversion.
+        if ( $file =~ /\.bcf$/ )
+        {
+            $files .= " $$opts{path}/$file";
+            next;
+        }
         $vcfs .= " $$opts{path}/$file.vcf";
         if ( $args{do_bcf} )
         {
@@ -2092,8 +2411,28 @@ sub test_vcf_concat
             $files .= " $$opts{tmp}/$file.vcf.gz";
         }
     }
+    if ( $args{corrupt} )
+    {
+        my @files;
+        for my $file (split(' ',$files))
+        {
+            my $fname = "$$opts{tmp}/concat.corrupt." . scalar @files;
+            cmd("cp $file $fname");
+            # Corrupt the last data block's CRC, leaving the header and EOF intact.
+            open(my $fh,'+<',$fname) or error("$fname: $!");
+            binmode($fh);
+            seek($fh,-36,2) or error("Could not seek in $fname: $!");
+            read($fh,my $crc,1)==1 or error("Could not read $fname: $!");
+            seek($fh,-1,1) or error("Could not seek in $fname: $!");
+            print {$fh} chr(ord($crc)^1) or error("Could not write $fname: $!");
+            close($fh) or error("Could not close $fname: $!");
+            push @files,$fname;
+        }
+        $files = join(' ',@files);
+    }
     test_cmd($opts,%args,cmd=>"$$opts{bin}/bcftools concat --no-version $args{args} $files");
     test_cmd($opts,%args,cmd=>"$$opts{bin}/bcftools concat -Ob $args{args} $files | $$opts{bin}/bcftools view | grep -v ^##bcftools_");
+    test_cmd($opts,%args,cmd=>"$$opts{bin}/bcftools concat --no-version -Oz $args{args} $files | $$opts{bgzip} -dc");
     if ( $args{do_vcf} )
     {
         test_cmd($opts,%args,cmd=>"$$opts{bin}/bcftools concat --no-version $args{args} $vcfs");
@@ -2527,6 +2866,7 @@ sub test_vcf_merge_big
 sub test_trio_dnm3
 {
     my ($opts,%args) = @_;
+    if ( !$$opts{test_plugins} ) { return; }
     test_cmd($opts,%args,cmd=>qq[export BCFTOOLS_PLUGINS=$$opts{bin}/plugins; $$opts{path}/trio-dnm3/test.sh $$opts{bin}/bcftools],out=>'trio-dnm3.1.out');
 }
 

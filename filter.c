@@ -74,10 +74,22 @@ typedef struct _token_t
     double threshold;   // filtering threshold
     int is_constant;    // the threshold is set
     int hdr_id, hl_type, ht_type, vl_len;   // BCF header lookup ID and one of BCF_HL_*, BCF_HT_*, BCF_VL_* types
+
+    // which entries to extract from VCF vectors:
+    //  - idx selects the mode
+    //  - idxs describes a selection of values to extract
+    //      expr    idx    idxs
+    //      X[0]      0    NULL
+    //      X[2]      2    NULL
+    //      X[0,2]   -2    [1,0,1]
+    //      X[1-3]   -2    [0,1,1,1]
+    //      X[1-]    -2    [0,-1]
+    //      X[*]     -2    [-1]
+    //      AD[*:GT] -3    choose AD entries using this sample's GT
     int idx;            // 0-based index to VCF vectors,
                         //  -2: list (e.g. [0,1,2] or [1..3] or [1..] or any field[*], which is equivalent to [0..])
                         //  -3: select indices on the fly based on values in GT
-    int *idxs;          // set indexes to 0 to exclude, to 1 to include, and last element negative if unlimited; used by VCF retrievers only
+    int *idxs;          // membership mask: 0 to exclude, 1 to include, and last element negative if unlimited; used only to extract values
     int nidxs, nuidxs;  // size of idxs array and the number of elements set to 1
     uint8_t *usmpl;     // bitmask of used samples as set by idx, set for FORMAT fields, NULL otherwise
     int nsamples;       // number of samples for format fields, 0 for info and other fields
@@ -180,6 +192,7 @@ struct _filter_t
 #define TOK_EXT     41      // external values set before each filter_test_ext() call, can be one of {},{str},{int},{float}
 #define TOK_FISHER  42
 #define TOK_sCOUNT  43
+#define TOK_COMMA   44      // separates aggregate value and sample selection expressions
 
 //                      0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43
 //                        ( ) [ < = > ] ! | &  +  -  *  /  M  m  a  A  O  ~  ^  S  .  l  f  c  p  b  P  i  s                          %
@@ -188,6 +201,12 @@ static int op_prec[] = {0,1,1,5,5,5,5,5,5,2,3, 6, 6, 7, 7, 8, 8, 8, 3, 2, 5, 5, 
 
 static void cmp_vector_strings(token_t *atok, token_t *btok, token_t *rtok);
 inline static void tok_init_samples(token_t *atok, token_t *btok, token_t *rtok);
+
+static int is_aggregate(int tok_type)
+{
+    return tok_type==TOK_MAX || tok_type==TOK_MIN || tok_type==TOK_AVG ||
+           tok_type==TOK_MEDIAN || tok_type==TOK_STDEV || tok_type==TOK_SUM;
+}
 
 
 // Return negative values if it is a function with variable number of arguments
@@ -278,6 +297,7 @@ static int filters_next_token(char **str, int *len)
             if ( tmp[0]=='|' ) break;
             if ( tmp[0]=='(' ) break;
             if ( tmp[0]==')' ) break;
+            if ( tmp[0]==',' ) break;
             if ( tmp[0]=='+' ) break;
             if ( tmp[0]=='*' ) break;
             if ( tmp[0]=='-' ) break;
@@ -325,6 +345,7 @@ static int filters_next_token(char **str, int *len)
     }
     if ( tmp[0]=='(' ) { (*str) += 1; return TOK_LFT; }
     if ( tmp[0]==')' ) { (*str) += 1; return TOK_RGT; }
+    if ( tmp[0]==',' ) { (*str) += 1; return TOK_COMMA; }
     if ( tmp[0]=='&' && tmp[1]=='&' ) { (*str) += 2; return TOK_AND_VEC; }
     if ( tmp[0]=='|' && tmp[1]=='|' ) { (*str) += 2; return TOK_OR_VEC; }
     if ( tmp[0]=='&' ) { (*str) += 1; return TOK_AND; }
@@ -791,15 +812,14 @@ static int bcf_get_info_value(bcf1_t *line, int info_id, int ivec, void *value)
     if ( j==line->n_info ) return -1;
 
     bcf_info_t *info = &line->d.info[j];
+    if ( ivec<0 ) ivec = 0;
+    if ( ivec>=info->len ) return 0;
     if ( info->len == 1 )
     {
         if ( info->type==BCF_BT_FLOAT ) *((double*)value) = info->v1.f;
         else if ( info->type==BCF_BT_INT8 || info->type==BCF_BT_INT16 || info->type==BCF_BT_INT32 ) *((int64_t*)value) = info->v1.i;
         return 1;
     }
-
-    if ( ivec<0 ) ivec = 0;
-    if ( ivec>=info->len) return 0;
 
     #define BRANCH(type_t, convert, is_missing, is_vector_end, out_type_t) { \
         uint8_t *p = info->vptr; \
@@ -1517,32 +1537,35 @@ static int filters_cache_AC_stats(filter_t *flt, bcf1_t *line)
     for (i=0; i<line->n_allele; i++) CACHED.AF[i] = CACHED.AN ? (double)CACHED.AC[i]/CACHED.AN : 0;
     return 0;
 }
-static void filters_set_ac(filter_t *flt, bcf1_t *line, token_t *tok)
+static void filters_set_ac_af(filter_t *flt, bcf1_t *line, token_t *tok, int is_af)
 {
+    tok->nvalues = 0;
     if ( filters_cache_AC_stats(flt,line) || !CACHED.AN )
-    {
-        tok->nvalues = 0;
         return;
-    }
+
     // Here tok->idx is relative to ALT, i.e. interpreted as VCF's Number=A
+    // Preserve the historical single zero value at sites without ALT.
+    int n = line->n_allele > 1 ? line->n_allele - 1 : 1;
+    int beg = 0, end = n - 1;
     if ( tok->idx>=0 )
     {
-        tok->nvalues = 1;
-        tok->values[0] = tok->idx+1<line->n_allele ? CACHED.AC[tok->idx+1] : 0;
+        if ( tok->idx>=n ) return;
+        beg = end = tok->idx;
     }
-    else if ( line->n_allele==1 )   // no ALT
+    else if ( tok->nidxs && tok->idxs[tok->nidxs-1]>=0 && end>=tok->nidxs )
+        end = tok->nidxs - 1;
+
+    hts_expand(double,end-beg+1,tok->mvalues,tok->values);
+    int i;
+    for (i=beg; i<=end; i++)
     {
-        tok->nvalues = 1;
-        tok->values[0] = 0;
+        if ( tok->idx<0 && i<tok->nidxs && !tok->idxs[i] ) continue;
+        tok->values[tok->nvalues++] = line->n_allele==1 ? 0 : is_af ? CACHED.AF[i+1] : CACHED.AC[i+1];
     }
-    else
-    {
-        int i;
-        hts_expand(double,line->n_allele,tok->mvalues,tok->values);
-        for (i=1; i<line->n_allele; i++)
-            tok->values[i-1] = CACHED.AC[i];
-        tok->nvalues = line->n_allele - 1;
-    }
+}
+static void filters_set_ac(filter_t *flt, bcf1_t *line, token_t *tok)
+{
+    filters_set_ac_af(flt,line,tok,0);
 }
 static void filters_set_an(filter_t *flt, bcf1_t *line, token_t *tok)
 {
@@ -1571,30 +1594,7 @@ static void filters_set_mac(filter_t *flt, bcf1_t *line, token_t *tok)
 }
 static void filters_set_af(filter_t *flt, bcf1_t *line, token_t *tok)
 {
-    if ( filters_cache_AC_stats(flt,line) || !CACHED.AN )
-    {
-        tok->nvalues = 0;
-        return;
-    }
-    // Here tok->idx is relative to ALT, i.e. interpreted as VCF's Number=A
-    if ( tok->idx>=0 )
-    {
-        tok->nvalues = 1;
-        tok->values[0] = tok->idx+1<line->n_allele ? CACHED.AF[tok->idx+1] : 0;
-    }
-    else if ( line->n_allele==1 )   // no ALT
-    {
-        tok->nvalues = 1;
-        tok->values[0] = 0;
-    }
-    else
-    {
-        int i;
-        hts_expand(double,line->n_allele,tok->mvalues,tok->values);
-        for (i=1; i<line->n_allele; i++)
-            tok->values[i-1] = CACHED.AF[i];
-        tok->nvalues = line->n_allele - 1;
-    }
+    filters_set_ac_af(flt,line,tok,1);
 }
 static void filters_set_maf(filter_t *flt, bcf1_t *line, token_t *tok)
 {
@@ -2037,6 +2037,33 @@ static int func_smpl_sum(filter_t *flt, bcf1_t *line, token_t *rtok, token_t **s
         else bcf_double_set_missing(rtok->values[i]);
     }
     return 1;
+}
+static int func_select_samples(filter_t *flt, bcf1_t *line, token_t *rtok, token_t **stack, int nstack)
+{
+    if ( nstack<2 ) error("Could not parse the expression: %s\n", flt->str);
+    token_t *tok = stack[nstack-2], *sel = stack[nstack-1];
+    if ( !tok->nsamples || tok->is_str )
+        error("Sample selection requires a numeric FORMAT expression: %s\n", flt->str);
+
+    // Apply the selection only to this aggregate, preserving the input sample mask.
+    token_t tmp = *tok;
+    if ( !rtok->usmpl ) rtok->usmpl = (uint8_t*) malloc(tok->nsamples);
+    int i;
+    for (i=0; i<tok->nsamples; i++)
+        rtok->usmpl[i] = tok->usmpl[i] && (sel->nsamples ? sel->pass_samples[i] : sel->pass_site);
+    tmp.usmpl = rtok->usmpl;
+    stack[nstack-2] = &tmp;
+    switch ( rtok->tok_type )
+    {
+        case TOK_MAX:    func_max(flt,line,rtok,stack,nstack-1); break;
+        case TOK_MIN:    func_min(flt,line,rtok,stack,nstack-1); break;
+        case TOK_AVG:    func_avg(flt,line,rtok,stack,nstack-1); break;
+        case TOK_MEDIAN: func_median(flt,line,rtok,stack,nstack-1); break;
+        case TOK_STDEV:  func_stddev(flt,line,rtok,stack,nstack-1); break;
+        case TOK_SUM:    func_sum(flt,line,rtok,stack,nstack-1); break;
+    }
+    stack[nstack-2] = tok;
+    return 2;
 }
 static int func_abs(filter_t *flt, bcf1_t *line, token_t *rtok, token_t **stack, int nstack)
 {
@@ -3463,7 +3490,7 @@ static int filters_init1(filter_t *filter, char *str, int len, token_t *tok)
     if ( is_array )
     {
         parse_tag_idx(filter->hdr, is_fmt, tmp.s, tmp.s+is_array, tok);
-        if ( tok->idx==-3 && bcf_hdr_id2length(filter->hdr,BCF_HL_FMT,tok->hdr_id)!=BCF_VL_R )
+        if ( tok->idx==-3 && (!is_fmt || tok->hdr_id<0 || bcf_hdr_id2length(filter->hdr,BCF_HL_FMT,tok->hdr_id)!=BCF_VL_R) )
             error("Error: GT subscripts can be used only with Number=R tags\n");
     }
     else if ( is_fmt ) init_usmpl(filter,tok);
@@ -3561,7 +3588,7 @@ static int filters_init1(filter_t *filter, char *str, int len, token_t *tok)
         filter->max_unpack |= BCF_UN_FMT;
         tok->setter = &filters_set_ac;
         tok->tag = strdup("AC");
-        tok->idx = -2;
+        if ( !is_array) tok->idx = -2;
         tok->ht_type = BCF_HT_INT;
         free(tmp.s);
         return 0;
@@ -3580,7 +3607,7 @@ static int filters_init1(filter_t *filter, char *str, int len, token_t *tok)
         filter->max_unpack |= max_ac_an_unpack(filter->hdr);
         tok->setter = &filters_set_af;
         tok->tag = strdup("AF");
-        tok->idx = -2;
+        if ( !is_array) tok->idx = -2;
         tok->ht_type = BCF_HT_REAL;
         free(tmp.s);
         return 0;
@@ -3882,6 +3909,21 @@ static filter_t *filter_init_(bcf_hdr_t *hdr, const char *str, int exit_on_error
             hts_expand0(token_t, nops, mops, ops);
             ops[nops-1].tok_type = ret;
         }
+        else if ( ret==TOK_COMMA )
+        {
+            if ( last_op!=TOK_VAL && last_op!=TOK_RGT ) error("Could not parse the expression: %s\n", str);
+            while ( nops>0 && ops[nops-1].tok_type!=TOK_LFT )
+            {
+                nout++;
+                hts_expand0(token_t, nout, mout, out);
+                out[nout-1] = ops[nops-1];
+                memset(&ops[nops-1],0,sizeof(token_t));
+                nops--;
+            }
+            if ( nops<2 || !is_aggregate(ops[nops-2].tok_type) || ops[nops-2].nargs )
+                error("Sample selection is supported only as the second argument of MAX, MIN, AVG, MEAN, MEDIAN, STDEV, SUM: %s\n", str);
+            ops[nops-2].nargs = 2;
+        }
         else if ( ret==TOK_RGT )    // right bracket
         {
             while ( nops>0 && ops[nops-1].tok_type!=TOK_LFT )
@@ -3893,6 +3935,8 @@ static filter_t *filter_init_(bcf_hdr_t *hdr, const char *str, int exit_on_error
                 nops--;
             }
             if ( nops<=0 ) error("Could not parse: %s\n", str);
+            if ( nops>1 && is_aggregate(ops[nops-2].tok_type) && ops[nops-2].nargs && last_op==TOK_COMMA )
+                error("Could not parse the expression: %s\n", str);
             memset(&ops[nops-1],0,sizeof(token_t));
             nops--;
         }
@@ -4100,6 +4144,7 @@ static filter_t *filter_init_(bcf_hdr_t *hdr, const char *str, int exit_on_error
                 }
                 else if ( !out[k].tag ) error("Error: could not parse the expression\n"); // e.g. =~
                 else if ( !strcmp("QUAL",out[k].tag) ) set_missing = 1;
+                else if ( out[k].setter==filters_set_ac || out[k].setter==filters_set_af ) set_missing = 1;
                 if ( set_missing ) { out[j].is_str = 0; out[j].is_missing = 1; bcf_double_set_missing(out[j].values[0]); }
             }
         }
@@ -4237,7 +4282,8 @@ static filter_t *filter_init_(bcf_hdr_t *hdr, const char *str, int exit_on_error
     }
     for (i=0; i<nout; i++)
     {
-        if ( out[i].tok_type==TOK_MAX )      { out[i].func = func_max; out[i].tok_type = TOK_FUNC; }
+        if ( is_aggregate(out[i].tok_type) && out[i].nargs==2 ) { out[i].func = func_select_samples; }
+        else if ( out[i].tok_type==TOK_MAX ) { out[i].func = func_max; out[i].tok_type = TOK_FUNC; }
         else if ( out[i].tok_type==TOK_MIN ) { out[i].func = func_min; out[i].tok_type = TOK_FUNC; }
         else if ( out[i].tok_type==TOK_AVG ) { out[i].func = func_avg; out[i].tok_type = TOK_FUNC; }
         else if ( out[i].tok_type==TOK_MEDIAN ) { out[i].func = func_median; out[i].tok_type = TOK_FUNC; }
@@ -4357,6 +4403,11 @@ int filter_test_ext(filter_t *filter, bcf1_t *rec, const uint8_t **samples, cons
 int filter_test(filter_t *filter, bcf1_t *line, const uint8_t **samples)
 {
     if ( filter->status != FILTER_OK ) error("Error: the caller did not check the filter status\n");
+
+    // New record, empty cache
+    filter->cached_GT.line = NULL;
+    filter->cached_site.line = NULL;
+
     bcf_unpack(line, filter->max_unpack);
 
     int i, nstack = 0;

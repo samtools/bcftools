@@ -1,0 +1,9 @@
+##fileformat=VCFv4.2
+##contig=<ID=1,length=1000>
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allele depths">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	a
+1	100	first_snp	A	C	.	PASS	.	GT:AD	0/1:10,20
+1	101	skipped_indel_1	A	AT	.	PASS	.	GT:AD	0/0:10,20
+1	102	skipped_indel_2	A	AT	.	PASS	.	GT:AD	0/0:10,20
+1	103	last_snp	A	C	.	PASS	.	GT:AD	0/0:10,20

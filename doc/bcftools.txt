@@ -678,10 +678,14 @@ demand. The original calling model can be invoked with the *-c* option.
 
 *-A, --keep-alts*::
     output all alternate alleles present in the alignments even if they do not
-    appear in any of the genotypes
+    appear in any of the genotypes. See also *-***, --keep-unseen-allele*.
 
 *-***, --keep-unseen-allele*::
-    keep the unobserved allele <*> or <NON_REF>, useful mainly for gVCF output
+    with `-*`, retain an existing unobserved allele <*> or <NON_REF> only
+    when no other ALT allele remains after allele selection. With `-**`,
+    retain it at all output sites. Repeating *--keep-unseen-allele* has the
+    same effect. The *-A* option independently retains other input ALT alleles.
+    These options do not add an unobserved allele absent from the input.
 
 *-f, --format-fields* 'list'::
     comma-separated list of FORMAT fields to output for each sample. Currently
@@ -2699,6 +2703,23 @@ split multiallelic sites into multiple rows; recover multiallelics from
 multiple rows. Left-alignment and normalization will only be applied if
 the *<<fasta_ref,--fasta-ref>>* option is supplied.
 
+*-A, --deatomize* 'EXPR'::
+    Join atomic variants using the strategy specified by 'EXPR':
+    'all' joins overlapping and adjacent records;
+    'snvs' joins SNVs and MNVs. In the 'snvs'
+    mode, indels, reference-only records, star alleles and other
+    variant types pass through unchanged and end the current block.
+    Joining runs after normalization and position sorting.
+    In merged records, currently only FORMAT/GT
+    is reconstructed; other FORMAT fields are dropped with a one-time warning
+    and ID, QUAL, FILTER and INFO are reset to missing.
+    +
+    Joining is not a lossless inverse of atomization. Phased GTs must refer
+    to the same phase set across the block; PS values are not checked.
+    Unphased GTs use a deterministic heuristic: ALT copies occupy the rightmost
+    available slots within each position group.
+    Without GT, ALTs are concatenated greedily in input order.
+
 *-a, --atomize*::
     Decompose complex variants, e.g. split MNVs into consecutive SNVs.
     See also *--atom-overlaps* and *--old-rec-tag*.
@@ -3488,6 +3509,14 @@ Transition probabilities:
     include only sites for which 'EXPRESSION' is true. For valid expressions see
     *<<expressions,EXPRESSIONS>>*.
 
+*--include-noalt*::
+    include sites without an ALT allele
+
+*--noalt-PL* 'FLOAT'::
+    assumed PL of unseen genotypes at *--include-noalt* sites. Uses the
+    same genotype likelihood settings as *-G*, but only for ALT=. records.
+    Overridden by *-G*.
+
 *-I, --skip-indels*::
     skip indels as their genotypes are usually enriched for errors
 
@@ -4159,6 +4188,24 @@ they will evaluate to a vector of per-sample values when applied on FORMAT tags:
 
         SMPL_MAX, SMPL_MIN, SMPL_AVG, SMPL_MEAN, SMPL_MEDIAN, SMPL_STDEV, SMPL_SUM, SMPL_COUNT,
         sMAX, sMIN, sAVG, sMEAN, sMEDIAN, sSTDEV, sSUM, sCOUNT
+
+* MAX, MIN, AVG, MEAN, MEDIAN, STDEV, and SUM accept an optional second argument
+  to select the samples used in the calculation. The first argument must be a
+  numeric FORMAT expression. Missing values are ignored and the result is missing
+  if no selected sample has a non-missing value. If the second argument is a site-only
+  expression (e.g., QUAL>20), all samples are included when the expression is true and
+  none when it is false.
+
+        MEAN(FMT/DP, GT!="mis")                 .. mean depth of samples with called genotypes
+        MEDIAN(FMT/DP, GT!="mis" & FMT/GQ>=20)  .. median depth of called, high-quality samples
+        SUM(sSUM(FMT/AD), GT="het")             .. total allelic depth of heterozygous samples
++
+The selection applies only to the aggregate and does not filter the record or
+the samples printed by *query*. Conversely, *query -i/-e* does not restrict the
+samples used by aggregates in the format string. For example:
+
+        bcftools query -f '%CHROM %POS %MEAN(FMT/DP,GT!="mis")\n' file.vcf
+        bcftools +fill-tags file.vcf -- -t 'MEAN_DP:1=MEAN(FMT/DP,GT!="mis")'
 
 * two-tailed binomial and fisher test. Note that for N=0 the test evaluates to a missing
   value and when FORMAT/GT is used to determine the vector indices, it evaluates to 1 for

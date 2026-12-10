@@ -1,0 +1,9 @@
+##fileformat=VCFv4.2
+##contig=<ID=1,length=1000>
+##INFO=<ID=EXPECTED_AC,Number=A,Type=Integer,Description="Allele counts">
+##INFO=<ID=EXPECTED_AF,Number=A,Type=Float,Description="Allele frequencies">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	a	b	c	d
+1	100	common_first	A	C,G,T	.	PASS	EXPECTED_AC=3,1,1;EXPECTED_AF=0.375,0.125,0.125	GT	0/1	0/1	1/2	0/3
+1	102	common_second	A	C,G,T	.	PASS	EXPECTED_AC=0,3,1;EXPECTED_AF=0,0.375,0.125	GT	0/2	0/2	2/3	0/0
+1	103	biallelic	A	C	.	PASS	EXPECTED_AC=1;EXPECTED_AF=0.125	GT	0/1	0/0	0/0	0/0
