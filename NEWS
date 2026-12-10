@@ -52,6 +52,10 @@ Changes affecting specific commands:
 
     - New option --noalt-PL to set the default PL at ALT=. sites with --include-noalt
 
+* bcftools +setGT
+
+    - Fix selection of partially missing genotypes (#2625)
+
 
 ## Release 1.25 (27th October 2026)
 

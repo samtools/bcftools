@@ -625,7 +625,7 @@ bcf1_t *process(bcf1_t *rec)
 
             int do_set = 0;
             if ( args->tgt_mask&GT_ALL ) do_set = 1;
-            else if ( args->tgt_mask&GT_PARTIAL && nmiss ) do_set = 1;
+            else if ( args->tgt_mask&GT_PARTIAL && nmiss>0 && nmiss<ploidy ) do_set = 1;
             else if ( args->tgt_mask&GT_MISSING && ploidy==nmiss ) do_set = 1;
 
             if ( !do_set ) continue;
