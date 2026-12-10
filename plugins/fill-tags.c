@@ -34,7 +34,6 @@
 #include <htslib/kseq.h>
 #include <htslib/vcf.h>
 #include <htslib/khash_str2int.h>
-#include <htslib/kbitset.h>
 #include <htslib/faidx.h>
 #include "bcftools.h"
 #include "filter.h"
@@ -78,12 +77,15 @@ struct _ftf_t
 typedef struct
 {
     int nhom, nhet, nhemi, nac;
+    int nhom_diploid, nhet_diploid;
 }
 counts_t;
 
+typedef enum { GT_HOM, GT_HET, GT_HEMI, GT_OTHER } gt_class_t;
+
 struct _pop_t
 {
-    int ns;
+    int ns, ndiploid, has_polyploid;
     int ncounts, mcounts;
     counts_t *counts;
     char *name, *suffix;
@@ -103,7 +105,7 @@ struct _args_t
     double *hwe_probs;
     int mhwe_probs;
     kstring_t str;
-    kbitset_t *bset;
+    int *called_alleles, mcalled_alleles;
 
     // for tags requiring reference sequence
     faidx_t *fai;
@@ -726,23 +728,27 @@ void calc_hwe(args_t *args, int nref, int nalt, int nhet, float *p_hwe, float *p
     *p_hwe = prob;
 }
 
-static inline void set_counts(pop_t *pop, int is_half, int is_hom, int is_hemi, kbitset_t *bset)
+static inline void set_counts(pop_t *pop, const int *alleles, int nals, int ploidy, gt_class_t gt_class)
 {
-    kbitset_iter_t itr;
-    int i;
-    kbs_start(&itr);
-    while ((i = kbs_next(bset, &itr)) >= 0)
+    int is_diploid = ploidy==2 && nals==2;
+    for (int i=0; i<nals; i++)
     {
-        if ( is_half ) pop->counts[i].nac++;
-        else if ( !is_hom ) pop->counts[i].nhet++;
-        else if ( !is_hemi ) pop->counts[i].nhom += 2;
-        else pop->counts[i].nhemi++;
+        counts_t *counts = &pop->counts[alleles[i]];
+        switch (gt_class)
+        {
+            case GT_HOM:  counts->nhom++; counts->nhom_diploid += is_diploid; break;
+            case GT_HET:  counts->nhet++; counts->nhet_diploid += is_diploid; break;
+            case GT_HEMI: counts->nhemi++; break;
+            case GT_OTHER: counts->nac++; break;
+        }
     }
     pop->ns++;
+    pop->ndiploid += is_diploid;
+    pop->has_polyploid |= ploidy > 2;
 }
 static void clean_counts(pop_t *pop, int nals)
 {
-    pop->ns = 0;
+    pop->ns = pop->ndiploid = pop->has_polyploid = 0;
     memset(pop->counts,0,sizeof(counts_t)*nals);
 }
 static int cmpfloat_desc(const void *a, const void *b)
@@ -770,38 +776,39 @@ static void process_fmt(bcf1_t *rec)
     for (i=0; i<args->npop; i++)
         clean_counts(&args->pop[i], rec->n_allele);
 
-    if ( kbs_resize(&args->bset, rec->n_allele) < 0 ) error("kbs_resize: failed to store %d bits\n", rec->n_allele);
+    hts_expand(int,fmt_gt->n,args->mcalled_alleles,args->called_alleles);
 
     #define BRANCH_INT(type_t,vector_end) \
     { \
         for (i=0; i<nsmpl; i++) \
         { \
             type_t *p = (type_t*) (fmt_gt->p + i*fmt_gt->size); \
-            int ial, nbits = 0, nals = 0, is_half, is_hom, is_hemi; \
-            kbs_clear(args->bset); \
+            int ial, is_hom = 1, nals = 0; /* number of als called in the genotype */\
             for (ial=0; ial<fmt_gt->n; ial++) \
             { \
                 if ( p[ial]==vector_end ) break; /* smaller ploidy */ \
                 if ( bcf_gt_is_missing(p[ial]) ) continue; /* missing allele */ \
                 int idx = bcf_gt_allele(p[ial]); \
-                nals++; \
                 \
                 if ( idx >= rec->n_allele ) \
                     error("Incorrect allele (\"%d\") in %s at %s:%"PRId64"\n",idx,args->in_hdr->samples[i],bcf_seqname(args->in_hdr,rec),(int64_t) rec->pos+1); \
-                if ( !kbs_exists(args->bset, idx) ) nbits++; \
-                kbs_insert(args->bset, idx); \
+                if ( nals && idx!=args->called_alleles[0] ) is_hom = 0; \
+                args->called_alleles[nals++] = idx; \
             } \
-            if ( nals==0 ) continue; /* missing genotype */ \
-            is_hom = nbits==1 ? 1 : 0; /* only one bit is set for homs */ \
-            if ( nals!=ial ) \
-            { \
-                if ( args->drop_missing ) is_hemi = 0, is_half = 1; \
-                else is_hemi = 1, is_half = 0; \
-            } \
-            else if ( nals==1 ) is_hemi = 1, is_half = 0; \
-            else is_hemi = 0, is_half = 0; \
+            if ( nals==0 ) continue; /* no called alleles, missing genotype */ \
+            gt_class_t gt_class; \
+            /*
+                Any partial call with --drop-missing                 GT_OTHER
+                One called copy, e.g. 1/././.                        GT_HEMI
+                Multiple identical called copies, e.g. 1/1/./.       GT_OTHER, the missing slots leave homozygosity unresolved
+                Two or more distinct called alleles, e.g. 0/1/1/.    GT_HET
+            */ \
+            if ( nals!=ial && (args->drop_missing || (is_hom && nals>1)) ) gt_class = GT_OTHER; \
+            else if ( nals==1 ) gt_class = GT_HEMI; \
+            else if ( is_hom ) gt_class = GT_HOM; \
+            else gt_class = GT_HET; \
             pop_t **pop = &args->smpl2pop[i*(args->npop+1)]; \
-            while ( *pop ) { set_counts(*pop,is_half,is_hom,is_hemi,args->bset); pop++; } \
+            while ( *pop ) { set_counts(*pop,args->called_alleles,nals,ial,gt_class); pop++; } \
         } \
     }
     switch (fmt_gt->type) {
@@ -949,14 +956,19 @@ static void process_fmt(bcf1_t *rec)
             {
                 pop_t *pop = &args->pop[i];
                 memset(args->farr,  0, sizeof(*args->farr)*(2*rec->n_allele));
-                int nref_tot = pop->counts[0].nhom;
-                for (j=0; j<rec->n_allele; j++) nref_tot += pop->counts[j].nhet;   // NB this neglects multiallelic genotypes
+                int nref_tot = pop->counts[0].nhom_diploid;
+                for (j=0; j<rec->n_allele; j++) nref_tot += pop->counts[j].nhet_diploid;   // NB this neglects multiallelic genotypes
                 for (j=1; j<rec->n_allele; j++)
                 {
-                    int nref = nref_tot - pop->counts[j].nhet;
-                    int nalt = pop->counts[j].nhet + pop->counts[j].nhom;
-                    int nhet = pop->counts[j].nhet;
-                    if ( nref>0 && nalt>0 )
+                    int nhet = pop->counts[j].nhet_diploid;
+                    int nref = nref_tot - nhet;
+                    int nalt = nhet + pop->counts[j].nhom_diploid;
+                    if ( pop->has_polyploid && !pop->ndiploid )
+                    {
+                        bcf_float_set_missing(fhwe[j-1]);
+                        bcf_float_set_missing(fexc_het[j-1]);
+                    }
+                    else if ( nref>0 && nalt>0 )
                         calc_hwe(args, nref, nalt, nhet, &fhwe[j-1], &fexc_het[j-1]);
                     else
                         fhwe[j-1] = fexc_het[j-1] = 1;
@@ -1226,7 +1238,7 @@ void destroy(void)
         free(args->pop[i].counts);
         ftf_destroy(&args->pop[i]);
     }
-    kbs_destroy(args->bset);
+    free(args->called_alleles);
     free(args->str.s);
     free(args->pop);
     free(args->smpl2pop);

@@ -28,6 +28,10 @@ Changes affecting specific commands:
     - Exit with an error on input read or close failures instead of returning
       success with incomplete output
 
+* bcftools +fill-tags
+
+    - Fix AC, AF calculations in polyploid genotypes (#2624)
+
 * bcftools norm
 
     - Add new -A, --deatomize option (#327,#1724,#1886,#1843,#2229,#2438,#2460)

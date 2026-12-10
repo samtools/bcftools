@@ -820,6 +820,8 @@ run_test(\&test_vcf_plugin,$opts,in=>'view',out=>'fill-tags.5.out',cmd=>'+fill-t
 run_test(\&test_vcf_plugin,$opts,in=>'many-alts',out=>'fill-tags.4.out',cmd=>'+fill-tags --no-version',args=>'-- -t AN,AC');
 run_test(\&test_vcf_plugin,$opts,in=>'fill-tags-hemi',out=>'fill-tags-hemi.1.out',cmd=>'+fill-tags --no-version');
 run_test(\&test_vcf_plugin,$opts,in=>'fill-tags-hemi',out=>'fill-tags-hemi.2.out',cmd=>'+fill-tags --no-version',args=>'-- -d');
+run_test(\&test_vcf_plugin,$opts,in=>'fill-tags-polyploid',out=>'fill-tags-polyploid.1.out',cmd=>'+fill-tags --no-version',pipe=>qq[$$opts{bin}/bcftools query -f '%POS\\t%AC\\t%AN\\t%AF\\t%MAF\\t%AC_Het\\t%AC_Hom\\t%AC_Hemi\\t%NS\\t%HWE\\t%ExcHet\\n']);
+run_test(\&test_vcf_plugin,$opts,in=>'fill-tags-polyploid',out=>'fill-tags-polyploid.2.out',cmd=>'+fill-tags --no-version',args=>'-- -d',pipe=>qq[$$opts{bin}/bcftools query -f '%POS\\t%AC\\t%AN\\t%AF\\t%MAF\\t%AC_Het\\t%AC_Hom\\t%AC_Hemi\\t%NS\\t%HWE\\t%ExcHet\\n']);
 run_test(\&test_vcf_plugin,$opts,in=>'fill-tags-hwe',out=>'fill-tags-hwe.out',cmd=>'+fill-tags --no-version');
 run_test(\&test_vcf_plugin,$opts,in=>'fill-tags-hwe',out=>'fill-tags-func.out',cmd=>'+fill-tags --no-version',args=>q[-- -t 'XX:1=F_PASS(GT="alt")']);
 run_test(\&test_vcf_plugin,$opts,in=>'fill-tags-rw',out=>'fill-tags-AN0.out',cmd=>'+fill-tags --no-version',args=>'-- -t all,END,TYPE,F_MISSING');
