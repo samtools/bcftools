@@ -107,6 +107,8 @@ typedef struct _annot_col_t
         mm_dbl_ndat;    // the number of merged rows (for calculating the average)
     double
         *mm_dbl;
+    int *mm_cnt;                    // per-element number of non-missing merged values (for the average)
+    size_t mm_cnt_nalloc;
     void *ptr;
     int mptr, done;
 }
@@ -879,8 +881,12 @@ static int setter_info_int(args_t *args, bcf1_t *line, annot_col_t *col, void *d
             {
                 col->mm_dbl_nused = ntmpi;
                 hts_expand(double,col->mm_dbl_nused,col->mm_dbl_nalloc,col->mm_dbl);
+                hts_expand(int,col->mm_dbl_nused,col->mm_cnt_nalloc,col->mm_cnt);
                 for (i=0; i<ntmpi; i++)
+                {
                     col->mm_dbl[i] = args->tmpi[i];
+                    col->mm_cnt[i] = args->tmpi[i]==bcf_int32_missing ? 0 : 1;
+                }
             }
             else
             {
@@ -895,12 +901,19 @@ static int setter_info_int(args_t *args, bcf1_t *line, annot_col_t *col, void *d
                 else
                 {
                     if ( ntmpi!=col->mm_dbl_nused ) error("Error: cannot merge fields of unequal length\n");
-                    if ( col->merge_method==MM_SUM || col->merge_method==MM_AVG )
-                        for (i=0; i<ntmpi; i++) col->mm_dbl[i] += args->tmpi[i];
-                    else if ( col->merge_method==MM_MIN )
-                        for (i=0; i<ntmpi; i++) { if ( col->mm_dbl[i] > args->tmpi[i] ) col->mm_dbl[i] = args->tmpi[i]; }
-                    else if ( col->merge_method==MM_MAX )
-                        for (i=0; i<ntmpi; i++) { if ( col->mm_dbl[i] < args->tmpi[i] ) col->mm_dbl[i] = args->tmpi[i]; }
+                    for (i=0; i<ntmpi; i++)
+                    {
+                        // missing values (present only with -c .TAG) are skipped, the merged value is
+                        // calculated from the non-missing values only
+                        if ( args->tmpi[i]==bcf_int32_missing ) continue;
+                        if ( !col->mm_cnt[i]++ ) { col->mm_dbl[i] = args->tmpi[i]; continue; }
+                        if ( col->merge_method==MM_SUM || col->merge_method==MM_AVG )
+                            col->mm_dbl[i] += args->tmpi[i];
+                        else if ( col->merge_method==MM_MIN )
+                        { if ( col->mm_dbl[i] > args->tmpi[i] ) col->mm_dbl[i] = args->tmpi[i]; }
+                        else if ( col->merge_method==MM_MAX )
+                        { if ( col->mm_dbl[i] < args->tmpi[i] ) col->mm_dbl[i] = args->tmpi[i]; }
+                    }
                 }
             }
             col->mm_dbl_ndat++;
@@ -918,7 +931,13 @@ static int setter_info_int(args_t *args, bcf1_t *line, annot_col_t *col, void *d
     {
         ntmpi = col->mm_dbl_nused;
         hts_expand(int32_t,ntmpi,args->mtmpi,args->tmpi);
-        for (i=0; i<ntmpi; i++) args->tmpi[i] = col->mm_dbl[i]/col->mm_dbl_ndat;
+        for (i=0; i<ntmpi; i++)
+        {
+            if ( !col->mm_cnt[i] )
+                args->tmpi[i] = bcf_int32_missing;
+            else
+                args->tmpi[i] = col->mm_dbl[i]/col->mm_cnt[i];
+        }
         col->mm_dbl_nused = col->mm_dbl_ndat = 0;
     }
 
@@ -1051,12 +1070,19 @@ static int setter_info_real(args_t *args, bcf1_t *line, annot_col_t *col, void *
             {
                 col->mm_dbl_nused = ntmpf;
                 hts_expand(double,col->mm_dbl_nused,col->mm_dbl_nalloc,col->mm_dbl);
+                hts_expand(int,col->mm_dbl_nused,col->mm_cnt_nalloc,col->mm_cnt);
                 for (i=0; i<ntmpf; i++)
                 {
                     if ( bcf_float_is_missing(args->tmpf[i]) )
+                    {
                         bcf_double_set_missing(col->mm_dbl[i]);
+                        col->mm_cnt[i] = 0;
+                    }
                     else
+                    {
                         col->mm_dbl[i] = args->tmpf[i];
+                        col->mm_cnt[i] = 1;
+                    }
                 }
             }
             else
@@ -1077,12 +1103,19 @@ static int setter_info_real(args_t *args, bcf1_t *line, annot_col_t *col, void *
                 else
                 {
                     if ( ntmpf!=col->mm_dbl_nused ) error("Error: cannot merge fields of unequal length\n");
-                    if ( col->merge_method==MM_SUM || col->merge_method==MM_AVG )
-                        for (i=0; i<ntmpf; i++) col->mm_dbl[i] += args->tmpf[i];
-                    else if ( col->merge_method==MM_MIN )
-                        for (i=0; i<ntmpf; i++) { if ( col->mm_dbl[i] > args->tmpf[i] ) col->mm_dbl[i] = args->tmpf[i]; }
-                    else if ( col->merge_method==MM_MAX )
-                        for (i=0; i<ntmpf; i++) { if ( col->mm_dbl[i] < args->tmpf[i] ) col->mm_dbl[i] = args->tmpf[i]; }
+                    for (i=0; i<ntmpf; i++)
+                    {
+                        // missing values (present only with -c .TAG) are skipped, the merged value is
+                        // calculated from the non-missing values only
+                        if ( bcf_float_is_missing(args->tmpf[i]) ) continue;
+                        if ( !col->mm_cnt[i]++ ) { col->mm_dbl[i] = args->tmpf[i]; continue; }
+                        if ( col->merge_method==MM_SUM || col->merge_method==MM_AVG )
+                            col->mm_dbl[i] += args->tmpf[i];
+                        else if ( col->merge_method==MM_MIN )
+                        { if ( col->mm_dbl[i] > args->tmpf[i] ) col->mm_dbl[i] = args->tmpf[i]; }
+                        else if ( col->merge_method==MM_MAX )
+                        { if ( col->mm_dbl[i] < args->tmpf[i] ) col->mm_dbl[i] = args->tmpf[i]; }
+                    }
                 }
             }
             col->mm_dbl_ndat++;
@@ -1106,7 +1139,13 @@ static int setter_info_real(args_t *args, bcf1_t *line, annot_col_t *col, void *
     {
         ntmpf = col->mm_dbl_nused;
         hts_expand(int32_t,ntmpf,args->mtmpf,args->tmpf);
-        for (i=0; i<ntmpf; i++) args->tmpf[i] = col->mm_dbl[i]/col->mm_dbl_ndat;
+        for (i=0; i<ntmpf; i++)
+        {
+            if ( !col->mm_cnt[i] )
+                bcf_float_set_missing(args->tmpf[i]);
+            else
+                args->tmpf[i] = col->mm_dbl[i]/col->mm_cnt[i];
+        }
         col->mm_dbl_nused = col->mm_dbl_ndat = 0;
     }
 
@@ -2820,6 +2859,8 @@ static void init_merge_method(args_t *args)
         args->cols[i].mm_str_hash = NULL;
         args->cols[i].mm_dbl = NULL;
         args->cols[i].mm_dbl_nalloc = args->cols[i].mm_dbl_nused = args->cols[i].mm_dbl_ndat = 0;
+        args->cols[i].mm_cnt = NULL;
+        args->cols[i].mm_cnt_nalloc = 0;
         memset(&args->cols[i].mm_kstr, 0, sizeof(args->cols[i].mm_kstr));
     }
     if ( !args->merge_method_str.l ) return;
@@ -3450,6 +3491,7 @@ static void destroy_data(args_t *args)
         free(args->cols[i].mm_kstr.s);
         if ( args->cols[i].mm_str_hash ) khash_str2int_destroy_free(args->cols[i].mm_str_hash);
         free(args->cols[i].mm_dbl);
+        free(args->cols[i].mm_cnt);
         free(args->cols[i].ptr);
     }
     free(args->cols);

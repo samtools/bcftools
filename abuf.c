@@ -491,9 +491,13 @@ static void _split_table_set_info(abuf_t *buf, bcf_info_t *info, merge_rule_t mo
             if ( type==BCF_HT_INT && mode==M_SUM )
             {
                 uint8_t *tbl = buf->split.tbl + iout*buf->split.nori;
+                int32_t *dst_val = (int32_t*)buf->tmp2, *src_val = (int32_t*)buf->tmp;
                 for (i=iori; i<buf->split.nori; i++)
                 {
-                    if ( tbl[i]==1 ) ((int32_t*)buf->tmp2)[1] += ((int32_t*)buf->tmp)[i+1];
+                    if ( tbl[i]!=1 ) continue;
+                    if ( src_val[i+1]==bcf_int32_missing || src_val[i+1]==bcf_int32_vector_end ) continue;
+                    if ( dst_val[1]==bcf_int32_missing ) dst_val[1] = src_val[i+1];
+                    else dst_val[1] += src_val[i+1];
                 }
             }
             if ( star_allele )
@@ -724,8 +728,14 @@ static void _split_table_set_format(abuf_t *buf, bcf_fmt_t *fmt, merge_rule_t mo
                 if ( type==BCF_HT_INT && mode==M_SUM )
                 {
                     uint8_t *tbl = buf->split.tbl + iout*buf->split.nori;
+                    int32_t *dst_val = (int32_t*)dst, *src_val = (int32_t*)src;
                     for (j=iori; j<buf->split.nori; j++)
-                        if ( tbl[j]==1 ) ((int32_t*)dst)[1] += ((int32_t*)src)[j+1];
+                    {
+                        if ( tbl[j]!=1 ) continue;
+                        if ( src_val[j+1]==bcf_int32_missing || src_val[j+1]==bcf_int32_vector_end ) continue;
+                        if ( dst_val[1]==bcf_int32_missing || dst_val[1]==bcf_int32_vector_end ) dst_val[1] = src_val[j+1];
+                        else dst_val[1] += src_val[j+1];
+                    }
                 }
                 if ( star_allele )
                     memcpy(dst+num_size*2,missing_ptr,num_size);

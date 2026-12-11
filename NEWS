@@ -12,13 +12,23 @@ Changes affecting the whole of bcftools, or multiple commands:
     - Fixed a bug where explicit allele subscripts of AC[], AF[] were ignored.
       The bug was introduced in bcftools 1.24 (#2623)
 
+
 Changes affecting specific commands:
+
+* bcftools +af-dist
+
+    - Skip sites with missing AF, previously these were counted in the histograms
 
 * bcftools annotate
 
     - Fix a bug where later overlapping annotations are ignored when an earlier
       value is missing, and correct FORMAT handling of missing values and sample
       mappings (#2616)
+
+    - With `-c .TAG` and `-l TAG:sum|avg|min|max`, missing values were included
+      in the arithmetic, producing invalid values such as -2147483640 or nan.
+      Missing values are now skipped and the result is calculated from the
+      non-missing values only
 
 * bcftools concat
 
@@ -32,9 +42,43 @@ Changes affecting specific commands:
 
     - Fix AC, AF calculations in polyploid genotypes (#2624)
 
+    - Fix `-t AF` on sites-only VCFs producing bogus values when INFO/AN or
+      INFO/AC are missing
+
+* bcftools filter
+
+    - Fix `-S .` and `-S 0` producing bogus AN and AC values such as 2147483646
+      when the original INFO/AN or INFO/AC values were missing
+
+* bcftools +guess-ploidy
+
+    - Fix `--AF-tag` with missing AF values turning all results into NaN
+
+* bcftools +impute-info
+
+    - Samples with missing GP were counted as confident hom-ref calls, inflating
+      the INFO score. Such samples are now skipped
+
+* bcftools +indel-stats
+
+    - Fix a crash and incorrect statistics when FORMAT/AD of a genotype allele
+      is missing
+
 * bcftools norm
 
     - Add new -A, --deatomize option (#327,#1724,#1886,#1843,#2229,#2438,#2460)
+
+    - Fix `-m- --keep-sum AD` adding ALT depths to a missing REF depth, which
+      produced invalid negative depths. The REF depth is now left missing (#2626)
+
+    - Fix `-a` atomization producing invalid depths when summing FORMAT/AD or
+      INFO/AD values of alleles that collapse into the same atomized allele and
+      some of the depths are missing. Missing depths are now skipped
+
+* bcftools +parental-origin
+
+    - Fix `-t dup` returning NaN when FORMAT/AD is missing at one of the sites.
+      Missing AD is now treated as no coverage
 
 * bcftools query
 
@@ -55,6 +99,19 @@ Changes affecting specific commands:
 * bcftools +setGT
 
     - Fix selection of partially missing genotypes (#2625)
+
+    - Fix `-n X` (set to the major allele by FORMAT/AD) reading out of bounds
+      when the first AD value is missing
+
+* bcftools stats
+
+    - Sites with missing INFO/DP were counted in the lowest bin of the site
+      depth distribution, now they are skipped
+
+* bcftools +trio-dnm3
+
+    - Set FORMAT/VAF to missing when FORMAT/AD is incomplete, previously missing
+      AD values were included in the sum
 
 
 ## Release 1.25 (27th October 2026)

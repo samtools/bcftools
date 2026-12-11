@@ -1,6 +1,6 @@
 /*  plugins/setGT.c -- set gentoypes to given values
 
-    Copyright (C) 2015-2025 Genome Research Ltd.
+    Copyright (C) 2015-2026 Genome Research Ltd.
 
     Author: Petr Danecek <pd3@sanger.ac.uk>
 
@@ -508,7 +508,7 @@ bcf1_t *process(bcf1_t *rec)
                 {
                     if ( src[j]==bcf_int32_vector_end ) break;
                     if ( src[j]==bcf_int32_missing  ) continue;
-                    if ( j==0 || src[jmax] < src[j] ) jmax = j;
+                    if ( jmax==-1 || src[jmax] < src[j] ) jmax = j;
                 }
                 *dst = jmax==-1 ? bcf_gt_missing : bcf_gt_unphased(jmax);
                 src += rec->n_allele;

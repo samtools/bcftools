@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2016-2025 Genome Research Ltd.
+    Copyright (C) 2016-2026 Genome Research Ltd.
 
     Author: Petr Danecek <pd3@sanger.ac.uk>
 
@@ -368,7 +368,7 @@ void process_region_guess(args_t *args)
         if ( args->af_tag )
         {
             int ret = bcf_get_info_float(args->hdr,rec,args->af_tag,&args->af, &args->maf);
-            if ( ret>0 ) { freq[0] = 1 - args->af[0]; freq[1] = args->af[0]; }
+            if ( ret>0 && !bcf_float_is_missing(args->af[0]) ) { freq[0] = 1 - args->af[0]; freq[1] = args->af[0]; }
         }
 
         if ( !freq[0] && !freq[1] ) { freq[0] = 1 - args->af_dflt; freq[1] = args->af_dflt; }

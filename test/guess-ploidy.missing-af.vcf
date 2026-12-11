@@ -1,0 +1,9 @@
+##fileformat=VCFv4.2
+##contig=<ID=X,length=200000000>
+##INFO=<ID=AF,Number=A,Type=Float,Description="">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="">
+##FORMAT=<ID=PL,Number=G,Type=Integer,Description="">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S1
+X	3000000	.	A	C	.	.	AF=0.3	GT:PL	0/1:255,0,255
+X	3000001	.	A	C	.	.	AF=.	GT:PL	0/1:255,0,255
+X	3000002	.	A	C	.	.	AF=0.3	GT:PL	0/1:255,0,255

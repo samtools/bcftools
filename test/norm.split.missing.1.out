@@ -1,0 +1,11 @@
+##fileformat=VCFv4.2
+##FILTER=<ID=PASS,Description="All filters passed">
+##contig=<ID=1,length=1000>
+##INFO=<ID=AD,Number=R,Type=Integer,Description="Allelic depths">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allelic depths">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	A	B
+1	100	.	A	G	.	.	AD=.,20	GT:AD	1/0:.,20	1/0:40,.
+1	100	.	A	C	.	.	AD=.,30	GT:AD	0/1:.,30	0/1:10,30
+1	200	.	A	G	.	.	AD=40,20	GT:AD	1/0:40,20	1/0:.,.
+1	200	.	A	C	.	.	AD=30,30	GT:AD	0/1:30,30	0/1:.,.

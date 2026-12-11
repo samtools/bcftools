@@ -1,6 +1,6 @@
 /*  plugins/impute-info.c -- adds info metrics to a VCF file.
 
-    Copyright (C) 2015-2016 Genome Research Ltd.
+    Copyright (C) 2015-2026 Genome Research Ltd.
 
     Author: Shane McCarthy <sm15@sanger.ac.uk>
 
@@ -37,7 +37,7 @@ individual is k.
 
 Let the expected allele dosage for the genotype at the jth SNP
 of the ith individual be
-    
+
     e_ij = p_ij1 + 2 * p_ij2
 
 and define
@@ -71,7 +71,7 @@ const char *about(void)
 
 const char *usage(void)
 {
-    return 
+    return
         "\n"
         "About: Add imputation information metrics to the INFO field based\n"
         "       on selected FORMAT tags. Only the IMPUTE2 INFO metric from\n"
@@ -133,6 +133,7 @@ bcf1_t *process(bcf1_t *rec)
                 if ( is_missing || is_vector_end ) break; \
                 vals[j] = ptr[j]; \
             } \
+            if ( j<nret ) { ptr += nret; continue; } /* missing GP, skip the sample */ \
             double norm = vals[0]+vals[1]+vals[2]; \
             if ( norm ) for (j=0; j<3; j++) vals[j] /= norm; \
             esum  += vals[1] + 2*vals[2]; \

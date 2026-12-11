@@ -1,0 +1,16 @@
+##fileformat=VCFv4.2
+##FILTER=<ID=PASS,Description="All filters passed">
+##contig=<ID=1,length=1000>
+##INFO=<ID=A,Number=1,Type=Integer,Description="sum">
+##INFO=<ID=B,Number=1,Type=Integer,Description="avg">
+##INFO=<ID=C,Number=1,Type=Integer,Description="min">
+##INFO=<ID=D,Number=1,Type=Integer,Description="max">
+##INFO=<ID=E,Number=1,Type=Float,Description="sum">
+##INFO=<ID=F,Number=1,Type=Float,Description="avg">
+##INFO=<ID=G,Number=1,Type=Float,Description="min">
+##INFO=<ID=H,Number=1,Type=Float,Description="max">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
+1	100	.	A	G	.	.	A=8;B=4;C=3;D=5;E=4;F=2;G=1.5;H=2.5
+1	200	.	A	G	.	.	A=8;B=4;C=3;D=5;E=4;F=2;G=1.5;H=2.5
+1	300	.	A	G	.	.	A=.;B=.;C=.;D=.;E=.;F=.;G=.;H=.
+1	400	.	A	G	.	.	A=8;B=4;C=3;D=5;E=4;F=2;G=1.5;H=2.5

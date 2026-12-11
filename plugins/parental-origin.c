@@ -1,6 +1,6 @@
 /* The MIT License
 
-   Copyright (c) 2019-2025 Genome Research Ltd.
+   Copyright (c) 2019-2026 Genome Research Ltd.
 
    Author: Petr Danecek <pd3@sanger.ac.uk>
 
@@ -238,9 +238,10 @@ static void process_record(args_t *args, bcf1_t *rec)
             if ( bcf_gt_allele(gt[j]) ) dsg[i]++;
         }
 
+        // missing AD values are treated as no coverage
         src = args->ad + nad1*args->trio.idx[i];
-        ad[2*i]   = src[0];
-        ad[2*i+1] = src[1];
+        ad[2*i]   = src[0]==bcf_int32_missing || src[0]==bcf_int32_vector_end ? 0 : src[0];
+        ad[2*i+1] = src[1]==bcf_int32_missing || src[1]==bcf_int32_vector_end ? 0 : src[1];
     }
 
     #define is_RR(x) (x[0]==0)

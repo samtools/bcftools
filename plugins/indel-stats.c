@@ -1,6 +1,6 @@
 /* The MIT License
 
-   Copyright (c) 2018-2021,2025 Genome Research Ltd.
+   Copyright (c) 2018-2026 Genome Research Ltd.
 
    Author: Petr Danecek <pd3@sanger.ac.uk>
 
@@ -451,6 +451,10 @@ static inline void update_indel_stats(args_t *args, bcf1_t *rec, stats_t *stats,
         ntot += ad_ptr[j];
     }
     if ( !ntot ) return;
+
+    // the depths of the genotype alleles are needed below
+    if ( ad_ptr[als[0]]==bcf_int32_missing || ad_ptr[als[0]]==bcf_int32_vector_end ) return;
+    if ( ad_ptr[als[1]]==bcf_int32_missing || ad_ptr[als[1]]==bcf_int32_vector_end ) return;
 
     // Find the alternate allele fraction, total and relative. Set al0 to be the more frequent indel allele.
     // The genotypes have been already sanitized in parse_genotype().

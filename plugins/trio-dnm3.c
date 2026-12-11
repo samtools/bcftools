@@ -2075,8 +2075,15 @@ static bcf1_t *process_record(args_t *args, bcf1_t *rec)
                 {
                     int32_t *src = args->ad + n_ad * args->trio[i].idx[j];
                     int k, ad_sum = 0;
-                    for (k=0; k<rec->n_allele; k++) ad_sum += src[k];
-                    args->vaf[ args->trio[i].idx[j] ] = ad_sum ? round(src[al1]*100./ad_sum) : 0;
+                    for (k=0; k<rec->n_allele; k++)
+                    {
+                        if ( src[k]==bcf_int32_missing || src[k]==bcf_int32_vector_end ) break;
+                        ad_sum += src[k];
+                    }
+                    if ( k<rec->n_allele )  // incomplete AD, VAF cannot be determined
+                        args->vaf[ args->trio[i].idx[j] ] = bcf_int32_missing;
+                    else
+                        args->vaf[ args->trio[i].idx[j] ] = ad_sum ? round(src[al1]*100./ad_sum) : 0;
                 }
             }
             else

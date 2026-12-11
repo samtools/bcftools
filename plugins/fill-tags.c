@@ -999,14 +999,20 @@ static void process_info_af(bcf1_t *rec)
     int n = bcf_get_info_int32(args->in_hdr,rec,"AN",&args->iarr,&args->miarr);
     if ( n!=1 ) return;
     int an = args->iarr[0];
-    if ( !an ) return;
+    if ( !an || an==bcf_int32_missing ) return;
 
     n = bcf_get_info_int32(args->in_hdr,rec,"AC",&args->iarr,&args->miarr);
     if ( n!=rec->n_allele-1 ) return;
 
     hts_expand(float,n,args->mfarr,args->farr);
     int i;
-    for (i=0; i<n; i++) args->farr[i] = (double)args->iarr[i]/an;
+    for (i=0; i<n; i++)
+    {
+        if ( args->iarr[i]==bcf_int32_missing || args->iarr[i]==bcf_int32_vector_end )
+            bcf_float_set_missing(args->farr[i]);
+        else
+            args->farr[i] = (double)args->iarr[i]/an;
+    }
 
     if ( bcf_update_info_float(args->out_hdr,rec,"AF", args->farr, n)!=0 )
         error("Error occurred while updating %s at %s:%"PRId64"\n", args->str.s,bcf_seqname(args->in_hdr,rec),(int64_t) rec->pos+1);

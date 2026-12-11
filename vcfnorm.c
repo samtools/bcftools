@@ -950,9 +950,12 @@ static void split_info_numeric(args_t *args, bcf1_t *src, bcf_info_t *info, int 
             } \
             if ( args->keep_sum_ad >= 0 && args->keep_sum_ad==info->key ) \
             { \
-                int j; \
-                for (j=1; j<info->len; j++) \
-                    if ( j!=ialt+1 && !(is_missing) && !(is_vector_end) ) vals[0] += vals[j]; \
+                int j = 0; \
+                if ( !(is_missing) && !(is_vector_end) )   /* REF value missing, the sum is unknown */ \
+                { \
+                    for (j=1; j<info->len; j++) \
+                        if ( j!=ialt+1 && !(is_missing) && !(is_vector_end) ) vals[0] += vals[j]; \
+                } \
                 vals[1] = vals[ialt+1]; \
             } \
             else \
@@ -1206,12 +1209,16 @@ static void split_format_numeric(args_t *args, bcf1_t *src, bcf_fmt_t *fmt, int 
                 for (i=0; i<nsmpl; i++) \
                 { \
                     dst_vals[0] = src_vals[0]; \
-                    for (j=1; j<nvals; j++) \
+                    int isrc = 0; \
+                    if ( !(is_missing) && !(is_vector_end) )   /* REF value missing, the sum is unknown */ \
                     { \
-                        int isrc = j; \
-                        if ( j!=ialt+1 && !(is_missing) && !(is_vector_end) ) dst_vals[0] += src_vals[j]; \
+                        for (j=1; j<nvals; j++) \
+                        { \
+                            isrc = j; \
+                            if ( j!=ialt+1 && !(is_missing) && !(is_vector_end) ) dst_vals[0] += src_vals[j]; \
+                        } \
                     } \
-                    int isrc = ialt + 1; \
+                    isrc = ialt + 1; \
                     int idst = 1; \
                     if ( is_vector_end ) set_missing; \
                     else dst_vals[idst] = src_vals[isrc]; \

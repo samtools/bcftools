@@ -1,0 +1,10 @@
+##fileformat=VCFv4.2
+##FILTER=<ID=PASS,Description="All filters passed">
+##contig=<ID=1,length=1000>
+##INFO=<ID=AN,Number=1,Type=Integer,Description="AN">
+##INFO=<ID=AC,Number=A,Type=Integer,Description="AC">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=DP,Number=1,Type=Integer,Description="Depth">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	A	B
+1	100	.	A	G	.	.	AN=.;AC=.	GT:DP	./.:3	1/1:10
+1	200	.	A	G,C	.	.	AN=2;AC=2,.	GT:DP	./.:3	1/1:10

@@ -1,0 +1,9 @@
+##fileformat=VCFv4.2
+##contig=<ID=1,length=1000>
+##contig=<ID=X,length=1000>
+##INFO=<ID=AN,Number=1,Type=Integer,Description="AN">
+##INFO=<ID=AC,Number=A,Type=Integer,Description="AC">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
+1	100	.	A	G	.	.	AN=10;AC=.
+1	200	.	A	G,C	.	.	AN=10;AC=2,.
+1	300	.	A	G	.	.	AN=.;AC=2

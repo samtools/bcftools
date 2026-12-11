@@ -150,7 +150,7 @@ int init(int argc, char **argv, bcf_hdr_t *in, bcf_hdr_t *out)
 bcf1_t *process(bcf1_t *rec)
 {
     int naf = bcf_get_info_float(args->hdr,rec,args->af_tag,&args->af,&args->naf);
-    if ( naf<=0 ) return NULL;
+    if ( naf<=0 || bcf_float_is_missing(args->af[0]) ) return NULL;
     float af = args->af[0];
 
     float pRR = (1-af)*(1-af);

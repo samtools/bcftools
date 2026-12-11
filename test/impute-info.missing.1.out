@@ -1,0 +1,8 @@
+##fileformat=VCFv4.2
+##FILTER=<ID=PASS,Description="All filters passed">
+##contig=<ID=1,length=1000>
+##contig=<ID=X,length=1000>
+##FORMAT=<ID=GP,Number=G,Type=Float,Description="GP">
+##INFO=<ID=INFO,Number=1,Type=Float,Description="IMPUTE2 info score">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	A	B	C
+1	100	.	A	G	.	.	INFO=0.0933333	GP	0.2,0.6,0.2	0.1,0.3,0.6	.
