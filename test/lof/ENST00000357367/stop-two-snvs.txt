@@ -1,0 +1,6 @@
+2986	A	T	.|.|.|.|.
+2986	A	T	.|.|.|.|.
+
+2987	G	A	HC|.|.|start_proximal|dist_last_exon:771&dist_cds_start:90&phylocsf_too_short
+2987	G	A	HC|.|.|start_proximal|dist_last_exon:771&dist_cds_start:90&phylocsf_too_short
+

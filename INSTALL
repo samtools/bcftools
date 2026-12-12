@@ -177,6 +177,22 @@ GNU General Public License (GPL).
 Information on the GNU Scientific Library, including the rationale for
 its choice of license can be found at <https://www.gnu.org/software/gsl/>.
 
+
+Optional Compilation of the rescue Plugin
+=========================================
+
+The 'rescue' plugin predicts the rescue of protein-truncating variants from
+splice changes. It needs the rescue library, which depends on HTSlib,
+CpliceAI and ONNX Runtime. See <https://github.com/jhampstead/RescueRanger>
+for how to install them. The plugin is compiled only when the library is
+installed; otherwise it is skipped with a notice and the rest of bcftools is
+built as usual.
+
+The library is found with pkg-config. For a library installed elsewhere, give
+its prefix:
+
+    make RESCUE_ROOT=/path/to/rescue
+
 Installation
 ============
 

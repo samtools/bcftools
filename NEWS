@@ -158,6 +158,15 @@ Changes affecting specific commands:
     - Fix a segfault caused by incorrect handling of symbolic ALT alleles.
       Support symbolic alleles at multiallelic sites.
 
+    - Read GENCODE GFF3 files directly: the biotype and gene name are taken
+      from transcript_type, gene_type and gene_name when the Ensembl attributes
+      are absent, and start_codon and stop_codon lines are skipped
+
+    - The coding biotype protein_coding_LoF of GENCODE and Ensembl, transcripts
+      not translated in the reference owing to a SNP or indel, is recognised
+      and reported as such rather than as protein_coding. Its consequences are
+      unchanged
+
 * bcftools consensus
 
     - Fix -M masking of symbolic deletions and mixed multiallelic sites,
@@ -180,6 +189,26 @@ Changes affecting specific commands:
 * bcftools index
 
     - Make `--nrecords` with non-standard file extensions (#2588)
+
+* bcftools +lof
+
+    - New plugin to assess the loss-of-function consequences of `csq` like the
+      LOFTEE plugin of VEP, adding INFO/LOF (HC or LC), INFO/LOF_FILTERS and
+      INFO/LOF_FLAGS for each INFO/BCSQ consequence. The filters and flags are
+      in lower case, like the consequences of `csq`. end_trunc follows the
+      LOFTEE-2 cutoffs instead of GERP and is measured to the last exon of the
+      transcript, coding or not, stop_end_trunc filters frameshifts outside
+      that end region whose new stop codon falls inside it, there are no splice
+      predictions, and the transcripts are read from the Ensembl or GENCODE
+      GFF3 used by `csq`.
+      Local and haplotype-aware `csq` output are both supported. INFO/LOF_REGION
+      gives the NMD region of the premature stop codon as defined by Blakes et
+      al. (2026), and with `--info`, INFO/LOF_INFO gives the values behind the
+      filters and flags, like LoF_info of LOFTEE. With `--gerp`, end_trunc is
+      that of LOFTEE, from the GERP scores the new script misc/lof-gerp.py
+      extracts from LOFTEE's bigWig file, with the zoom records the bigWig
+      library averages them from, so that the GERP-weighted distances are the
+      same as LOFTEE's
 
 * bcftools +mendelian
 

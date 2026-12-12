@@ -1,0 +1,9 @@
+##fileformat=VCFv4.2
+##contig=<ID=22,length=9783>
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##INFO=<ID=EXP,Number=1,Type=String,Description="Expected LOF|LOF_FILTERS|LOF_FLAGS|LOF_REGION|LOF_INFO of +lof --info with haplotype-aware csq">
+##INFO=<ID=EXPL,Number=1,Type=String,Description="Expected LOF|LOF_FILTERS|LOF_FLAGS|LOF_REGION|LOF_INFO of +lof --info with csq -l">
+##Description="Two stop gains on one haplotype: the second is *stop_gained, assessed as any other"
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	SAMPLE
+22	87	.	G	T	.	.	EXP=HC|.|.|start_proximal|dist_last_exon:598&dist_cds_start:66&phylocsf_too_short;EXPL=HC|.|.|start_proximal|dist_last_exon:598&dist_cds_start:66&phylocsf_too_short	GT	0|1
+22	186	.	G	T	.	.	EXP=HC|.|.|nmd_target|dist_last_exon:499&dist_cds_start:165&phylocsf_too_short;EXPL=HC|.|.|nmd_target|dist_last_exon:499&dist_cds_start:165&phylocsf_too_short	GT	0|1

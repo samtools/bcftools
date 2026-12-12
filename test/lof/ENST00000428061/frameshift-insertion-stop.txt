@@ -1,0 +1,6 @@
+26	GA	G	HC|.|.|start_proximal|dist_last_exon:658&stop_dist_last_exon:613&dist_cds_start:51&phylocsf_too_short
+26	GA	G	HC|.|.|start_proximal|dist_last_exon:658&stop_dist_last_exon:613&dist_cds_start:51&phylocsf_too_short
+
+72	C	CTAAGG	.|.|.|.|.
+72	C	CTAAGG	.|.|.|.|.
+

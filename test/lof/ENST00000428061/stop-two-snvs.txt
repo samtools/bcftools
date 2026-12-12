@@ -1,0 +1,6 @@
+111	C	T	HC|.|.|start_proximal|dist_last_exon:574&dist_cds_start:90&phylocsf_too_short
+111	C	T	HC|.|.|start_proximal|dist_last_exon:574&dist_cds_start:90&phylocsf_too_short
+
+112	G	A	.|.|.|.|.
+112	G	A	.|.|.|.|.
+
