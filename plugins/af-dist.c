@@ -43,6 +43,7 @@ typedef struct
     float *af, list_min, list_max;
     bin_t *dev_bins, *prob_bins;
     uint64_t *dev_dist, *prob_dist;
+    uint64_t nsites, nskip_af, nskip_gt, nprob_sites;
 }
 args_t;
 
@@ -149,9 +150,23 @@ int init(int argc, char **argv, bcf_hdr_t *in, bcf_hdr_t *out)
 
 bcf1_t *process(bcf1_t *rec)
 {
+    args->nsites++;
     int naf = bcf_get_info_float(args->hdr,rec,args->af_tag,&args->af,&args->naf);
-    if ( naf<=0 || bcf_float_is_missing(args->af[0]) ) return NULL;
+    if ( naf<=0 || bcf_float_is_missing(args->af[0]) )
+    {
+        args->nskip_af++;
+        return NULL;
+    }
     float af = args->af[0];
+
+    int ngt = bcf_get_genotypes(args->hdr, rec, &args->gt, &args->ngt);
+    int i, j, nsmpl = bcf_hdr_nsamples(args->hdr);
+    if ( ngt<=0 || !nsmpl )
+    {
+        args->nskip_gt++;
+        return NULL;
+    }
+    ngt /= nsmpl;
 
     float pRR = (1-af)*(1-af);
     float pRA = 2*af*(1-af);
@@ -166,10 +181,7 @@ bcf1_t *process(bcf1_t *rec)
     int list_AA = args->list_min==-1 || pAA < args->list_min || pAA > args->list_max ? 0 : 1;
     const char *chr = bcf_seqname(args->hdr,rec);
 
-    int ngt = bcf_get_genotypes(args->hdr, rec, &args->gt, &args->ngt);
-    int i, j, nsmpl = bcf_hdr_nsamples(args->hdr);
-    int nals = 0, nalt = 0;
-    ngt /= nsmpl;
+    int nals = 0, nalt = 0, prob_site = 0;
     for (i=0; i<nsmpl; i++)
     {
         int32_t *ptr = args->gt + i*ngt;
@@ -190,12 +202,14 @@ bcf1_t *process(bcf1_t *rec)
         {
             lprob = lRA;
             args->prob_dist[iRA]++;
+            prob_site = 1;
             if ( list_RA ) printf("GT\t%s\t%"PRId64"\t%s\t1\t%f\n",chr,(int64_t) rec->pos+1,args->hdr->samples[i],pRA);
         }
         else if ( dosage==2 )
         {
             lprob = lAA;
             args->prob_dist[iAA]++;
+            prob_site = 1;
             if ( list_AA ) printf("GT\t%s\t%"PRId64"\t%s\t2\t%f\n",chr,(int64_t) rec->pos+1,args->hdr->samples[i],pAA);
         }
         if ( args->smpl_prob )
@@ -205,7 +219,14 @@ bcf1_t *process(bcf1_t *rec)
         }
     }
 
-    if ( nals && (nalt || af) )
+    if ( !nals )
+    {
+        args->nskip_gt++;
+        return NULL;
+    }
+    args->nprob_sites += prob_site;
+
+    if ( nalt || af )
     {
         float af_dev = fabs(af - (float)nalt/nals);
         int iAF = bin_get_idx(args->dev_bins,af_dev);
@@ -217,6 +238,10 @@ bcf1_t *process(bcf1_t *rec)
 
 void destroy(void)
 {
+    fprintf(stderr,"[af-dist] Sites read=%"PRIu64", usable=%"PRIu64", skipped (no usable INFO/%s)=%"PRIu64
+        ", skipped (no usable GT)=%"PRIu64", contributing to PROB_DIST=%"PRIu64"\n",
+        args->nsites,args->nsites-args->nskip_af-args->nskip_gt,args->af_tag,args->nskip_af,args->nskip_gt,args->nprob_sites);
+
     printf("# PROB_DIST, genotype probability distribution, assumes HWE\n");
     int i, n;
     n = bin_get_size(args->prob_bins);

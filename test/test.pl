@@ -865,6 +865,7 @@ run_test(\&test_vcf_plugin,$opts,in=>'ad-bias.2',out=>'ad-bias.2.out',cmd=>'+ad-
 run_test(\&test_vcf_plugin,$opts,in=>'af-dist',out=>'af-dist.out',cmd=>'+af-dist',args=>' | grep -v bcftools');
 run_test(\&test_vcf_plugin,$opts,in=>'af-dist.missing',out=>'af-dist.missing.1.out',cmd=>'+af-dist',args=>' | grep -v bcftools');
 run_test(\&test_vcf_plugin,$opts,in=>'af-dist.samples',out=>'af-dist.samples.out',cmd=>'+af-dist',args=>'-- --samples',pipe=>'grep ^SMPL_PROB');
+run_test(\&test_vcf_plugin,$opts,in=>'af-dist.summary',out=>'af-dist.summary.out',cmd=>'+af-dist',args=>'2>&1',pipe=>q[grep -F '[af-dist] Sites ']);
 run_test(\&test_vcf_plugin,$opts,in=>'impute-info.missing',out=>'impute-info.missing.1.out',cmd=>'+impute-info --no-version');
 run_test(\&test_vcf_plugin,$opts,in=>'parental-origin.missing-ad',out=>'parental-origin.missing-ad.1.out',cmd=>'+parental-origin',args=>'-p C,F,M -t dup | grep -v ^#');
 run_test(\&test_vcf_plugin,$opts,in=>'fixref.2a',out=>'fixref.2.out',index=>['fixref.2b'],cmd=>'+fixref',args=>'-- -f {PATH}/norm.fa -i {TMP}/fixref.2b.vcf.gz');
