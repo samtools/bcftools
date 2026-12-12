@@ -200,7 +200,7 @@ bcf1_t *process(bcf1_t *rec)
         }
         if ( args->smpl_prob )
         {
-            args->smpl_prob[i] = lprob;
+            args->smpl_prob[i] += lprob;
             args->nsmpl_prob[i]++;
         }
     }

@@ -19,6 +19,9 @@ Changes affecting specific commands:
 
     - Skip sites with missing AF, previously these were counted in the histograms
 
+    - Fix a serious bug in per-sample output, introduced with the -s, --samples
+      option (#2627)
+
 * bcftools annotate
 
     - Fix a bug where later overlapping annotations are ignored when an earlier
