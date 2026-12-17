@@ -189,7 +189,14 @@ static void init_data(args_t *args)
 
     args->roh_smpl = smpl_ilist_init(args->hdr, args->samples, args->samples_is_file, SMPL_NONE|SMPL_VERBOSE);
     int af_needs_all_samples = args->estimate_AF && !args->af_smpl;     // AF estimation from all samples must retain them all
-    if ( args->samples && !af_needs_all_samples )
+    // Do not subset when the --include/--exclude expression can depend on samples, e.g. AF calculated from FORMAT/GT:
+    // the filter must see the same samples as it does with BCF input, where no subsetting is done
+    int filter_needs_all_samples = args->filter && (filter_max_unpack(args->filter) & BCF_UN_FMT);
+    if ( args->samples && !af_needs_all_samples && filter_needs_all_samples && (bcf_sr_get_reader(args->files,0))->file->format.format==vcf )
+        fprintf(stderr,"Note: The filtering expression may depend on samples not selected with -s/-S, therefore all samples will be parsed,\n"
+                       "      which can be slow for VCFs with many samples. Consider BCF input or, if appropriate, INFO tags\n"
+                       "      with the INFO/ prefix, e.g. \"INFO/AF\" instead of \"AF\", which is calculated from FORMAT/GT when INFO is absent.\n");
+    if ( args->samples && !af_needs_all_samples && !filter_needs_all_samples )
     {
         // we may be able to subset to a few samples, for a text VCF this can be a major speedup
         if ( (bcf_sr_get_reader(args->files,0))->file->format.format==vcf )

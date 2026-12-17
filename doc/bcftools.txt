@@ -1096,11 +1096,13 @@ Note that the *-H, --haplotype* option requires the *-s, --samples* option, unle
 
 *-e, --exclude* 'EXPRESSION'::
     exclude sites for which 'EXPRESSION' is true. For valid expressions see
-    *<<expressions,EXPRESSIONS>>*.
+    *<<expressions,EXPRESSIONS>>*. With *-s* or *-S*, the expression is evaluated
+    on the selected samples only, unlike in *bcftools view*.
 
 *-i, --include* 'EXPRESSION'::
     include only sites for which 'EXPRESSION' is true. For valid expressions see
-    *<<expressions,EXPRESSIONS>>*.
+    *<<expressions,EXPRESSIONS>>*. With *-s* or *-S*, the expression is evaluated
+    on the selected samples only, unlike in *bcftools view*.
 
 *-r, --regions* 'chr'|'chr:pos'|'chr:from-to'|'chr:from-'[,...]::
     see *<<common_options,Common Options>>*
@@ -1538,7 +1540,10 @@ output VCF and are ignored for the prediction analysis.
     see *<<common_options,Common Options>>*
 
 *-s, --samples* 'LIST'::
-    samples to include or "-" to apply all variants and ignore samples
+    samples to include or "-" to apply all variants and ignore samples. With
+    "-" and *-O t*, the samples are not parsed for speed, unless the *-i/-e*
+    expression can depend on them (FORMAT fields, or AF, MAF, AC, AN, MAC without
+    the INFO/ prefix)
 
 *-S, --samples-file* 'FILE'::
     see *<<common_options,Common Options>>*
@@ -3498,7 +3503,8 @@ Transition probabilities:
 
 *--exclude* 'EXPRESSION'::
     exclude sites for which 'EXPRESSION' is true. For valid expressions see
-    *<<expressions,EXPRESSIONS>>*.
+    *<<expressions,EXPRESSIONS>>*. See also the discussion of *-i, --include*
+    below.
 
 *-G, --GTs-only* 'FLOAT'::
     use genotypes (FORMAT/GT fields) ignoring genotype likelihoods (FORMAT/PL),
@@ -3507,7 +3513,12 @@ Transition probabilities:
 
 *--include* 'EXPRESSION'::
     include only sites for which 'EXPRESSION' is true. For valid expressions see
-    *<<expressions,EXPRESSIONS>>*.
+    *<<expressions,EXPRESSIONS>>*. The *-i*/*-e* expressions are evaluated on all
+    samples in the file, including those not selected with *-s* or *-S*. For speed,
+    the unselected samples are not parsed from text VCFs, unless the expression
+    can depend on them: FORMAT fields, or AF, MAF, AC, AN, MAC without the
+    INFO/ prefix, which are calculated from FORMAT/GT when the INFO variant is absent.
+    For example, '--include "INFO/AF>0.01"' can be faster than '--include "AF>0.01"'.
 
 *--include-noalt*::
     include sites without an ALT allele
@@ -3829,7 +3840,7 @@ like INFO/AF for example. For that, use '--exclude AF<0.1' instead.
 
 Also note that one must be careful when sample subsetting and filtering is performed in a single command
 because the order of internal operations can influence the result. For example, the *-i/-e* filtering
-is performed before sample removal, but the *-P* filtering is performed after,
+is performed before sample removal, but the *-g* and *-p/-P* filtering is performed after,
 and some are inherently ambiguous, for example allele counts can be taken from the INFO
 column when present but calculated on the fly when absent. Therefore it is strongly recommended to spell out the
 required order explicitly by separating such commands into two steps. (Make sure to use the *-O u* option
@@ -3860,6 +3871,7 @@ when piping!)
     include only sites with one or more homozygous ('hom'), heterozygous
     ('het') or missing ('miss') genotypes. When prefixed with '^', the logic
     is reversed; thus '^het' excludes sites with heterozygous genotypes.
+    With *-s* or *-S*, only genotypes of the subset samples are considered.
 
 *-i, --include* 'EXPRESSION'::
     include sites for which 'EXPRESSION' is true. For valid expressions see
@@ -4228,6 +4240,16 @@ number of samples with missing genotype; fraction of samples with missing genoty
 indel length (deletions negative, insertions positive, balanced substitutions zero)
 
         N_ALT, N_SAMPLES, AC, MAC, AF, MAF, AN, N_MISSING, F_MISSING, ILEN
+
+* the allele counts and frequencies AC, AN, AF, MAF and MAC are taken, record by
+record, from the first source available: INFO/AF (AF and MAF only), INFO/AC
+and INFO/AN (always used together), or FORMAT/GT. With the INFO/ prefix,
+FORMAT/GT is never used and the value is set to missing when the INFO fields
+are absent from the record. Note that values calculated from FORMAT/GT include
+only the samples present, for example after subsetting with *-s*.
+
+        AF<0.01             .. uses INFO/AF, INFO/AC and INFO/AN, or FORMAT/GT
+        INFO/AF<0.01        .. uses INFO/AF, or INFO/AC and INFO/AN; never FORMAT/GT
 
 * the number (N_PASS) or fraction (F_PASS) of samples which pass the expression
 

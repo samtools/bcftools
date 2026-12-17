@@ -779,9 +779,9 @@ void init_data(args_t *args)
     if ( args->sample_list && !strcmp("-",args->sample_list) )
     {
         // ignore all samples
-        if ( args->output_type==FT_TAB_TEXT )
+        // significant speedup for plain VCFs, but not when the filtering expression can depend on samples
+        if ( args->output_type==FT_TAB_TEXT && !(args->filter && (filter_max_unpack(args->filter) & BCF_UN_FMT)) )
         {
-            // significant speedup for plain VCFs
             if (bcf_hdr_set_samples(args->hdr,NULL,0) < 0)
                 error_errno("[%s] Couldn't build sample filter", __func__);
         }

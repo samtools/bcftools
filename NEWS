@@ -12,6 +12,23 @@ Changes affecting the whole of bcftools, or multiple commands:
     - Fixed a bug where explicit allele subscripts of AC[], AF[] were ignored.
       The bug was introduced in bcftools 1.24 (#2623)
 
+    - When AC, AN, MAC, AF, and MAF are used in -i/-e expressions, their values
+      are now taken, record by record, from the first source available:
+      INFO/{AC,AN,AF}, or computed on the fly from FORMAT/GT.
+
+      With the INFO/ prefix, e.g. INFO/AN, the values are never calculated from
+      FORMAT/GT; they are set to missing when the INFO fields are absent, and it
+      is an error when the header does not define them.
+
+      Without the prefix, e.g. AF, text VCFs are now parsed in full by commands
+      like `query` and `stats`; previously, when the header defined INFO/AC and INFO/AN,
+      the samples were not parsed and records without INFO/AC,AN crashed query.
+
+      In +fill-tags expressions with -S, AF, MAF, AC, AN and MAC without the
+      prefix are now always calculated from the genotypes of the group,
+      previously INFO values of all samples were used when the header defined
+      INFO/AC and INFO/AN.
+
 
 Changes affecting specific commands:
 
@@ -40,6 +57,18 @@ Changes affecting specific commands:
 
     - Exit with an error on input read or close failures instead of returning
       success with incomplete output
+
+* bcftools convert
+
+    - Fix `-s/-S` combined with `-i/-e`, which failed with an error or an
+      assertion on FORMAT expressions. The expression is now evaluated on the
+      selected samples only
+
+* bcftools csq
+
+    - Fix `-s - -O t` combined with `-i/-e` failing on FORMAT expressions, and
+      evaluating AF and similar without samples, because the samples were
+      dropped before filtering
 
 * bcftools +fill-tags
 
@@ -99,6 +128,12 @@ Changes affecting specific commands:
 
     - New option --noalt-PL to set the default PL at ALT=. sites with --include-noalt
 
+    - Fix `-s/-S` combined with --include/--exclude failing on FORMAT expressions
+      with text VCF input. The expression is now always evaluated on all samples,
+      as it already was with BCF input. Unselected samples are still skipped
+      for speed when the expression does not depend on them, e.g. INFO/AF but
+      not AF, see the filtering expressions above
+
 * bcftools +setGT
 
     - Fix selection of partially missing genotypes (#2625)
@@ -115,6 +150,15 @@ Changes affecting specific commands:
 
     - Set FORMAT/VAF to missing when FORMAT/AD is incomplete, previously missing
       AD values were included in the sum
+
+* bcftools view
+
+    - Fix `-s/-S` combined with `-g`, which read past the end of the subset
+      genotypes and could select wrong sites, e.g. report hom-ref sites as
+      heterozygous
+
+    - Fix `-s/-S` combined with `-A`, which trimmed alleles using the full
+      header and could fail or produce wrong genotypes
 
 
 ## Release 1.25 (27th October 2026)

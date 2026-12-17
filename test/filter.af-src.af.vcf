@@ -1,0 +1,7 @@
+##fileformat=VCFv4.2
+##contig=<ID=1>
+##INFO=<ID=AF,Number=A,Type=Float,Description="Allele frequency">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	A	B
+1	1	.	A	C	.	.	AF=0.3	GT	0/1	0/1
+1	2	.	A	C	.	.	.	GT	0/1	0/1

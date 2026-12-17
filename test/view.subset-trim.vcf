@@ -1,0 +1,8 @@
+##fileformat=VCFv4.2
+##contig=<ID=1>
+##ALT=<ID=*,Description="unseen">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="GT">
+##FORMAT=<ID=PL,Number=G,Type=Integer,Description="PL">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="AD">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	A	B	C
+1	100	.	A	C,<*>	.	.	.	GT:AD:PL	0/1:5,6,0:10,0,20,30,40,50	0/0:9,0,0:0,10,20,30,40,50	1/1:0,8,0:50,40,0,30,20,10

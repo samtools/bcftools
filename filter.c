@@ -108,6 +108,7 @@ typedef struct _token_t
     uint8_t *pass_samples;  // status of individual samples
     int nvalues, mvalues;   // number of used values: n=0 for missing values, n=1 for scalars, for strings n=str_value.l
     int nval1;              // number of per-sample fields or string length
+    int info_only;          // AF,MAF,AC,AN,MAC with the INFO/ prefix, never calculated from FORMAT/GT
 }
 token_t;
 
@@ -136,7 +137,10 @@ struct _filter_t
         int m_als;      // the size of allocated AC and AF
         int32_t *AC;    // AC,AF are of size n_allele, idx=0 is for the REF allele, i.e. Number=R, not VCF's Number=A
         double *AF;
+        int info_only;  // the cache was filled for a tag with the INFO/ prefix
     } cached_site;
+    double *info_af;    // INFO/AF as Number=R, see get_info_af()
+    int minfo_af;
 #if ENABLE_PERL_FILTERS
     PerlInterpreter *perl;
 #endif
@@ -1475,10 +1479,11 @@ static void filters_set_nalt(filter_t *flt, bcf1_t *line, token_t *tok)
     tok->values[0] = line->n_allele - 1;
 }
 #define CACHED flt->cached_site
-static int filters_cache_AC_stats(filter_t *flt, bcf1_t *line)
+static int filters_cache_AC_stats(filter_t *flt, bcf1_t *line, int info_only)
 {
-    if ( CACHED.line==line ) return CACHED.n_samples > 0 ? 0 : -1;
+    if ( CACHED.line==line && CACHED.info_only==info_only ) return CACHED.n_samples > 0 ? 0 : -1;
     CACHED.line = line;
+    CACHED.info_only = info_only;
 
     if ( CACHED.m_als < line->n_allele )
     {
@@ -1488,9 +1493,9 @@ static int filters_cache_AC_stats(filter_t *flt, bcf1_t *line)
     }
 
     int i,j;
-    if ( !flt->sample_mask_set && bcf_calc_ac(flt->hdr, line, CACHED.AC, BCF_UN_INFO)>0 )
+    if ( (info_only || !flt->sample_mask_set) && bcf_calc_ac(flt->hdr, line, CACHED.AC, BCF_UN_INFO)>0 )
     {
-        // all samples, can reuse INFO/AC,AN etc, when available
+        // can reuse INFO/AC,AN etc and the INFO tags are available
         CACHED.n_samples = line->n_sample;
         CACHED.n_missing = -1;  // cannot determine n_missing from INFO
         CACHED.AN = 0;
@@ -1499,12 +1504,23 @@ static int filters_cache_AC_stats(filter_t *flt, bcf1_t *line)
         return 0;
     }
 
+    if ( info_only || !line->n_sample )
+    {
+        CACHED.n_samples = 0;
+        return -1;
+    }
+
     CACHED.n_samples = flt->sample_mask_set ? flt->sample_mask_set : line->n_sample;
     CACHED.n_missing = 0;
     CACHED.AN = 0;
     for (i=0; i<line->n_allele; i++) CACHED.AC[i] = 0;
 
     int ngt = bcf_get_genotypes(flt->hdr, line, &flt->tmpi, &flt->mtmpi);
+    if ( ngt<=0 )
+    {
+        CACHED.n_samples = 0;
+        return -1;
+    }
     int ngt1 = ngt/line->n_sample;
     for (i=0; i<line->n_sample; i++)
     {
@@ -1537,11 +1553,35 @@ static int filters_cache_AC_stats(filter_t *flt, bcf1_t *line)
     for (i=0; i<line->n_allele; i++) CACHED.AF[i] = CACHED.AN ? (double)CACHED.AC[i]/CACHED.AN : 0;
     return 0;
 }
+// INFO/AF as Number=R, NULL if not present or invalid
+static double *get_info_af(filter_t *flt, bcf1_t *line, token_t *tok)
+{
+    if ( !tok->info_only && flt->sample_mask_set ) return NULL;     // AF requested (rather than INFO/AF), and working with a sample subset - cannot use INFO/AF shortcut
+    if ( line->n_allele < 2 ) return NULL;
+    int i, n = bcf_get_info_float(flt->hdr, line, "AF", &flt->tmpf, &flt->mtmpf);
+    if ( n != line->n_allele - 1 ) return NULL;
+    hts_expand(double, line->n_allele, flt->minfo_af, flt->info_af);
+    double sum = 0;
+    for (i=0; i<n; i++)
+    {
+        if ( bcf_float_is_missing(flt->tmpf[i]) || bcf_float_is_vector_end(flt->tmpf[i]) ) return NULL;
+        if ( flt->tmpf[i] < 0 || flt->tmpf[i] > 1 ) return NULL;
+        flt->info_af[i+1] = flt->tmpf[i];
+        sum += flt->tmpf[i];
+    }
+    if ( sum > 1 + 1e-5 ) return NULL;  // tolerate float rounding errors
+    flt->info_af[0] = sum < 1 - 1e-5 ? 1 - sum : 0;
+    return flt->info_af;
+}
 static void filters_set_ac_af(filter_t *flt, bcf1_t *line, token_t *tok, int is_af)
 {
     tok->nvalues = 0;
-    if ( filters_cache_AC_stats(flt,line) || !CACHED.AN )
-        return;
+    double *af = is_af ? get_info_af(flt,line,tok) : NULL;
+    if ( !af )
+    {
+        if ( filters_cache_AC_stats(flt,line,tok->info_only) || !CACHED.AN ) return;
+        af = CACHED.AF;
+    }
 
     // Here tok->idx is relative to ALT, i.e. interpreted as VCF's Number=A
     // Preserve the historical single zero value at sites without ALT.
@@ -1560,7 +1600,7 @@ static void filters_set_ac_af(filter_t *flt, bcf1_t *line, token_t *tok, int is_
     for (i=beg; i<=end; i++)
     {
         if ( tok->idx<0 && i<tok->nidxs && !tok->idxs[i] ) continue;
-        tok->values[tok->nvalues++] = line->n_allele==1 ? 0 : is_af ? CACHED.AF[i+1] : CACHED.AC[i+1];
+        tok->values[tok->nvalues++] = line->n_allele==1 ? 0 : is_af ? af[i+1] : CACHED.AC[i+1];
     }
 }
 static void filters_set_ac(filter_t *flt, bcf1_t *line, token_t *tok)
@@ -1570,14 +1610,16 @@ static void filters_set_ac(filter_t *flt, bcf1_t *line, token_t *tok)
 static void filters_set_an(filter_t *flt, bcf1_t *line, token_t *tok)
 {
     tok->nvalues = 1;
-    if ( filters_cache_AC_stats(flt,line)==0 )
+    if ( filters_cache_AC_stats(flt,line,tok->info_only)==0 )
         tok->values[0] = CACHED.AN;
+    else if ( tok->info_only )
+        tok->nvalues = 0;   // INFO/AN absent
     else
         tok->values[0] = 0;
 }
 static void filters_set_mac(filter_t *flt, bcf1_t *line, token_t *tok)
 {
-    if ( filters_cache_AC_stats(flt,line)!=0 || !CACHED.AN )
+    if ( filters_cache_AC_stats(flt,line,tok->info_only)!=0 || !CACHED.AN )
     {
         tok->nvalues = 0;
         return;
@@ -1598,17 +1640,22 @@ static void filters_set_af(filter_t *flt, bcf1_t *line, token_t *tok)
 }
 static void filters_set_maf(filter_t *flt, bcf1_t *line, token_t *tok)
 {
-    if ( filters_cache_AC_stats(flt,line)!=0 || !CACHED.AN )
+    double *af = get_info_af(flt,line,tok);
+    if ( !af )
     {
-        tok->nvalues = 0;
-        return;
+        if ( filters_cache_AC_stats(flt,line,tok->info_only)!=0 || !CACHED.AN )
+        {
+            tok->nvalues = 0;
+            return;
+        }
+        af = CACHED.AF;
     }
 
     tok->nvalues = 1;
     int i;
     double min = INFINITY;
     for (i=0; i<line->n_allele; i++)
-        if ( CACHED.AF[i] && CACHED.AF[i] < min ) min = CACHED.AF[i];
+        if ( af[i] && af[i] < min ) min = af[i];
 
     if ( !min ) tok->nvalues = 0;
     else if ( min==1 ) tok->values[0] = 0;
@@ -3263,17 +3310,36 @@ static void parse_tag_idx(bcf_hdr_t *hdr, int is_fmt, char *tag, char *tag_idx, 
         for (i=0; i<tok->nidxs; i++) if ( tok->idxs[i] ) tok->nuidxs++;
     }
 }
-static int max_ac_an_unpack(bcf_hdr_t *hdr)
+static int hdr_info_type(bcf_hdr_t *hdr, const char *tag)
 {
-    int hdr_id = bcf_hdr_id2int(hdr,BCF_DT_ID,"AC");
-    if ( hdr_id<0 ) return BCF_UN_FMT;
-    if ( !bcf_hdr_idinfo_exists(hdr,BCF_HL_INFO,hdr_id) ) return BCF_UN_FMT;
-
-    hdr_id = bcf_hdr_id2int(hdr,BCF_DT_ID,"AN");
-    if ( hdr_id<0 ) return BCF_UN_FMT;
-    if ( !bcf_hdr_idinfo_exists(hdr,BCF_HL_INFO,hdr_id) ) return BCF_UN_FMT;
-
-    return BCF_UN_INFO;
+    int id = bcf_hdr_id2int(hdr,BCF_DT_ID,tag);
+    if ( id<0 || !bcf_hdr_idinfo_exists(hdr,BCF_HL_INFO,id) ) return -1;
+    return bcf_hdr_id2type(hdr,BCF_HL_INFO,id);
+}
+// INFO/AF,AC,AN of the expected type are read by the builtin AF,AC,AN setters, see filters_cache_AC_stats()
+static int is_std_ac_af_tag(bcf_hdr_t *hdr, int hdr_id, const char *tag)
+{
+    if ( !bcf_hdr_idinfo_exists(hdr,BCF_HL_INFO,hdr_id) ) return 0;
+    int type = bcf_hdr_id2type(hdr,BCF_HL_INFO,hdr_id);
+    if ( !strcasecmp(tag,"AF") ) return type==BCF_HT_REAL;
+    if ( !strcasecmp(tag,"AC") || !strcasecmp(tag,"AN") ) return type==BCF_HT_INT;
+    return 0;
+}
+// AF,MAF,AC,AN,MAC are calculated from FORMAT/GT when INFO is absent, unless the INFO/ prefix is given
+static void init_ac_af_tok(filter_t *filter, token_t *tok, const char *tag, int info_prefix)
+{
+    if ( !info_prefix )
+    {
+        filter->max_unpack |= BCF_UN_FMT;
+        return;
+    }
+    int has_ac_an = hdr_info_type(filter->hdr,"AC")==BCF_HT_INT && hdr_info_type(filter->hdr,"AN")==BCF_HT_INT;
+    int is_af = !strcmp(tag,"AF") || !strcmp(tag,"MAF");
+    if ( !has_ac_an && !(is_af && hdr_info_type(filter->hdr,"AF")==BCF_HT_REAL) )
+        error("Error: INFO/%s requires %s defined in the VCF header. Use \"%s\" instead of \"INFO/%s\" to calculate it from FORMAT/GT\n",
+            tag, is_af ? "INFO/AF, or INFO/AC and INFO/AN," : "INFO/AC and INFO/AN", tag,tag);
+    tok->info_only = 1;
+    filter->max_unpack |= BCF_UN_INFO;
 }
 static int filters_init1_ext(filter_t *filter, char *str, int len, token_t *tok)
 {
@@ -3353,12 +3419,12 @@ static int filters_init1(filter_t *filter, char *str, int len, token_t *tok)
         return 0;
     }
 
-    int is_fmt = -1;
+    int is_fmt = -1, info_prefix = 0;
     if ( !strncasecmp(str,"FMT/",4) ) { str += 4; len -= 4; is_fmt = 1; }
     else if ( !strncasecmp(str,"FORMAT/",7) ) { str += 7; len -= 7; is_fmt = 1; }
     else
     {
-        if ( !strncasecmp(str,"INFO/",5) ) { is_fmt = 0; str += 5; len -= 5; }
+        if ( !strncasecmp(str,"INFO/",5) ) { is_fmt = 0; str += 5; len -= 5; info_prefix = 1; }
         else if ( !strncasecmp(str,"QUAL",len) || !strncmp(str,"%QUAL",len) /* for backward compatibility */ )
         {
             tok->setter = filters_set_qual;
@@ -3487,6 +3553,7 @@ static int filters_init1(filter_t *filter, char *str, int len, token_t *tok)
         }
         if ( is_fmt==-1 ) is_fmt = 0;
     }
+    if ( !is_fmt && tok->hdr_id>=0 && is_std_ac_af_tag(filter->hdr,tok->hdr_id,tmp.s) ) tok->hdr_id = -1;
     if ( is_array )
     {
         parse_tag_idx(filter->hdr, is_fmt, tmp.s, tmp.s+is_array, tok);
@@ -3576,7 +3643,7 @@ static int filters_init1(filter_t *filter, char *str, int len, token_t *tok)
     }
     else if ( !strcasecmp(tmp.s,"AN") )
     {
-        filter->max_unpack |= BCF_UN_FMT;
+        init_ac_af_tok(filter,tok,"AN",info_prefix);
         tok->setter = &filters_set_an;
         tok->tag = strdup("AN");
         tok->ht_type = BCF_HT_INT;
@@ -3585,7 +3652,7 @@ static int filters_init1(filter_t *filter, char *str, int len, token_t *tok)
     }
     else if ( !strcasecmp(tmp.s,"AC") )
     {
-        filter->max_unpack |= BCF_UN_FMT;
+        init_ac_af_tok(filter,tok,"AC",info_prefix);
         tok->setter = &filters_set_ac;
         tok->tag = strdup("AC");
         if ( !is_array) tok->idx = -2;
@@ -3595,7 +3662,7 @@ static int filters_init1(filter_t *filter, char *str, int len, token_t *tok)
     }
     else if ( !strcasecmp(tmp.s,"MAC") )
     {
-        filter->max_unpack |= max_ac_an_unpack(filter->hdr);
+        init_ac_af_tok(filter,tok,"MAC",info_prefix);
         tok->setter = &filters_set_mac;
         tok->tag = strdup("MAC");
         tok->ht_type = BCF_HT_INT;
@@ -3604,7 +3671,7 @@ static int filters_init1(filter_t *filter, char *str, int len, token_t *tok)
     }
     else if ( !strcasecmp(tmp.s,"AF") )
     {
-        filter->max_unpack |= max_ac_an_unpack(filter->hdr);
+        init_ac_af_tok(filter,tok,"AF",info_prefix);
         tok->setter = &filters_set_af;
         tok->tag = strdup("AF");
         if ( !is_array) tok->idx = -2;
@@ -3614,7 +3681,7 @@ static int filters_init1(filter_t *filter, char *str, int len, token_t *tok)
     }
     else if ( !strcasecmp(tmp.s,"MAF") )
     {
-        filter->max_unpack |= max_ac_an_unpack(filter->hdr);
+        init_ac_af_tok(filter,tok,"MAF",info_prefix);
         tok->setter = &filters_set_maf;
         tok->tag = strdup("MAF");
         tok->ht_type = BCF_HT_REAL;
@@ -4359,6 +4426,7 @@ void filter_destroy(filter_t *filter)
     free(filter->cached_GT.mask);
     free(filter->cached_site.AC);
     free(filter->cached_site.AF);
+    free(filter->info_af);
     free(filter->filters);
     free(filter->flt_stack);
     free(filter->str);

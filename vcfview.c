@@ -363,7 +363,7 @@ int subset_vcf(args_t *args, bcf1_t *line)
     if ( args->gt_type && (gt_fmt=bcf_get_fmt(args->hdr,line,"GT")) )
     {
         int nhet = 0, nhom = 0, nmiss = 0;
-        for (i=0; i<bcf_hdr_nsamples(args->hdr); i++)
+        for (i=0; i<line->n_sample; i++)
         {
             int type = bcf_gt_type(gt_fmt,i,NULL,NULL);
             if ( type==GT_HET_RA || type==GT_HET_AA )
@@ -454,7 +454,7 @@ int subset_vcf(args_t *args, bcf1_t *line)
             // the unobserved star allele should be trimmed, either it is variant site or trimming of all sites was requested
             kbitset_t *rm_set = kbs_init(line->n_allele);
             kbs_insert(rm_set, iunseen);
-            if ( bcf_remove_allele_set(args->hdr,line,rm_set) )
+            if ( bcf_remove_allele_set(args->hsub ? args->hsub : args->hdr,line,rm_set) )
                 error("[%s] Error: failed to trim the unobserved allele at %s:%"PRIhts_pos"\n",__func__,bcf_seqname(args->hdr,line),line->pos+1);
             kbs_destroy(rm_set);
         }

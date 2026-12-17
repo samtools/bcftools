@@ -114,9 +114,6 @@ static void open_vcf(args_t *args, const char *format_str)
 
     args->header = args->files->readers[0].header;
 
-    if ( args->filter_str )
-        args->filter = filter_init(args->header, args->filter_str);
-
     int i, nsamples = 0, *samples = NULL;
     if ( args->sample_list && strcmp("-",args->sample_list) )
     {
@@ -145,6 +142,8 @@ static void open_vcf(args_t *args, const char *format_str)
             free(smpls);
         }
     }
+    if ( args->filter_str )
+        args->filter = filter_init(args->header, args->filter_str);
     if ( format_str ) args->convert = convert_init(args->header, samples, nsamples, format_str);
     free(samples);
 }

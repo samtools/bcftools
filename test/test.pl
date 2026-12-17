@@ -478,6 +478,10 @@ run_test(\&test_vcf_view,$opts,in=>'view',out=>'view.8.out',args=>q[-Hu],reg=>''
 run_test(\&test_vcf_view,$opts,in=>'view',out=>'view.9.out',args=>q[-GVsnps],reg=>'');
 run_test(\&test_vcf_view,$opts,in=>'view',out=>'view.10.out',args=>q[-ne 'INDEL=1 || PV4[0]<0.006'],reg=>'');
 run_test(\&test_vcf_view,$opts,in=>'view',out=>'view.exclude.out',args=>'-s ^NA00003',reg=>'');
+run_test(\&test_vcf_view,$opts,in=>'view.subset-gt',out=>'view.subset-gt.het.out',args=>q[-s A -g het],reg=>'');
+run_test(\&test_vcf_view,$opts,in=>'view.subset-gt',out=>'view.subset-gt.nohet.out',args=>q[-s A -g ^het],reg=>'');
+run_test(\&test_vcf_view,$opts,in=>'view.subset-gt',out=>'view.subset-gt.miss.out',args=>q[-s A -g miss],reg=>'');
+run_test(\&test_vcf_view,$opts,in=>'view.subset-trim',out=>'view.subset-trim.out',args=>q[-s A -A],reg=>'');
 run_test(\&test_vcf_view,$opts,in=>'view.omitgenotypes',out=>'view.omitgenotypes.out',args=>'',reg=>'');
 run_test(\&test_vcf_view,$opts,in=>'view.omitgenotypes',out=>'view.dropgenotypes.out',args=>'-G',reg=>'');
 run_test(\&test_vcf_view,$opts,in=>'view.omitgenotypes',out=>'view.dropgenotypes.noheader.out',args=>'-HG',reg=>'');
@@ -813,6 +817,32 @@ run_test(\&test_vcf_plugin,$opts,in=>'fill-tags.MAC-MAF',out=>'fill-tags.MAC-MAF
 run_test(\&test_vcf_plugin,$opts,in=>'query.func.1',out=>'fill-tags.func.1.out',cmd=>'+fill-tags --no-version',args=>q[-- -t 'FMT/AB:1=float(FMT/AD[*:0] / ssum(FMT/AD[*]))' | grep -v ^#]);
 run_test(\&test_vcf_plugin,$opts,in=>'query.func.samples',out=>'fill-tags.func.samples.out',cmd=>'+fill-tags --no-version',args=>q[-- -t 'AVG:1=MEAN(FMT/DP,GT!="mis"),MED:1=MEDIAN(FMT/DP,GT!="mis" & FMT/GQ>=20),AD:1=SUM(FMT/AD,GT!="mis")']);
 run_test(\&test_vcf_plugin,$opts,in=>'query.func.samples',out=>'fill-tags.func.samples.2.out',cmd=>'+fill-tags --no-version',args=>q[-- -S {PATH}/query.func.samples.txt -t 'AVG:1=MEAN(FMT/DP,GT!="mis")']);
+# AF,MAF,AC,AN,MAC are taken from the first available source: INFO/AF (AF,MAF only), INFO/AC+INFO/AN (as a pair), FORMAT/GT.
+# With the INFO/ prefix FORMAT/GT is never used. The filter.af-src.*.vcf files differ in which of INFO/AF,AC,AN the header defines;
+# the values come out as INFO/AF=0.3, INFO/AC,AN=1/10, FORMAT/GT=2/4, so the source used is visible in the output
+run_test(\&test_vcf_plugin,$opts,in=>'filter.af-src.all',out=>'filter.af-src.all.out',cmd=>'+fill-tags --no-version',args=>q[-- -t 'XAF=AF,XMAF:1=MAF,XAC=AC,XAN:1=AN,XMAC:1=MAC,IAF=INFO/AF,IMAF:1=INFO/MAF,IAC=INFO/AC,IAN:1=INFO/AN,IMAC:1=INFO/MAC' | grep -v ^#]);
+run_test(\&test_vcf_plugin,$opts,in=>'filter.af-src.acan',out=>'filter.af-src.acan.out',cmd=>'+fill-tags --no-version',args=>q[-- -t 'XAF=AF,XMAF:1=MAF,XAC=AC,XAN:1=AN,XMAC:1=MAC,IAF=INFO/AF,IMAF:1=INFO/MAF,IAC=INFO/AC,IAN:1=INFO/AN,IMAC:1=INFO/MAC' | grep -v ^#]);
+run_test(\&test_vcf_plugin,$opts,in=>'filter.af-src.af',out=>'filter.af-src.af.out',cmd=>'+fill-tags --no-version',args=>q[-- -t 'XAF=AF,XMAF:1=MAF,XAC=AC,XAN:1=AN,XMAC:1=MAC,IAF=INFO/AF,IMAF:1=INFO/MAF' | grep -v ^#]);
+run_test(\&test_vcf_plugin,$opts,in=>'filter.af-src.none',out=>'filter.af-src.none.out',cmd=>'+fill-tags --no-version',args=>q[-- -t 'XAF=AF,XMAF:1=MAF,XAC=AC,XAN:1=AN,XMAC:1=MAC' | grep -v ^#]);
+run_test(\&test_vcf_plugin,$opts,in=>'filter.af-src.all',out=>'filter.af-src.smpl.out',cmd=>'+fill-tags --no-version',args=>q[-- -S {PATH}/filter.af-src.smpl -t 'XAF=AF,IAF=INFO/AF' | grep -v ^#]);
+# AF falls back to FORMAT/GT when INFO/AF is absent. Previously the value was missing (q1), or it was calculated from FORMAT/GT
+# without the samples being parsed from text VCF, which crashed (q2)
+run_test(\&test_vcf_query,$opts,in=>'filter.af-src.af',out=>'filter.af-src.q1.out',args=>q[-f'%POS\\n' -i'AF>0.4']);
+run_test(\&test_vcf_query,$opts,in=>'filter.af-src.acan',out=>'filter.af-src.q2.out',args=>q[-f'%POS\\n' -i'AF>0.4']);
+# INFO/AF never falls back to FORMAT/GT
+run_test(\&test_vcf_query,$opts,in=>'filter.af-src.af',out=>'filter.af-src.q3.out',args=>q[-f'%POS\\n' -i'INFO/AF>0.2']);
+# MAF uses INFO/AF, previously it was ignored
+run_test(\&test_vcf_query,$opts,in=>'filter.af-src.all',out=>'filter.af-src.q4.out',args=>q[-f'%POS\\n' -i'MAF>0.25']);
+# AC falls back to FORMAT/GT when INFO/AC,AN are absent, also when only one of them is present (pos=6)
+run_test(\&test_vcf_query,$opts,in=>'filter.af-src.all',out=>'filter.af-src.q5.out',args=>q[-f'%POS\\n' -i'AC>1']);
+# INFO/AC requires both INFO/AC and INFO/AN
+run_test(\&test_vcf_query,$opts,in=>'filter.af-src.all',out=>'filter.af-src.q6.out',args=>q[-f'%POS\\n' -i'INFO/AC>0']);
+# AF defined with a non-standard type is an ordinary INFO tag, e.g. created by +split-vep -c AF
+run_test(\&test_vcf_query,$opts,in=>'filter.af-src.str',out=>'filter.af-src.q7.out',args=>q[-f'%POS\\n' -i'AF="0.3"']);
+# INFO/ prefix requires the INFO fields defined in the header
+run_test(\&test_vcf_query,$opts,in=>'filter.af-src.none',args=>q[-f'%POS\\n' -i'INFO/AF>0'],expected_failure=>1,expected_error=>'INFO/AF requires INFO/AF, or INFO/AC and INFO/AN');
+run_test(\&test_vcf_query,$opts,in=>'filter.af-src.af',args=>q[-f'%POS\\n' -i'INFO/MAC>0'],expected_failure=>1,expected_error=>'INFO/MAC requires INFO/AC and INFO/AN defined');
+run_test(\&test_vcf_query,$opts,in=>'filter.af-src.af',args=>q[-f'%POS\\n' -i'INFO/AC>0'],expected_failure=>1,expected_error=>'INFO/AC requires INFO/AC and INFO/AN defined');
 run_test(\&test_vcf_plugin,$opts,in=>'fmissing',out=>'fmissing.1.out',cmd=>'+fill-tags --no-version',args=>q[-- -S {PATH}/fmissing.txt -t 'F_MISSING' | grep -v ^#]);
 run_test(\&test_vcf_plugin,$opts,in=>'fmissing',out=>'fmissing.1.out',cmd=>'+fill-tags --no-version',args=>q[-- -S {PATH}/fmissing.txt -t 'F_MISSING:1=F_PASS(GT="mis")' | grep -v ^#]);
 run_test(\&test_vcf_plugin,$opts,in=>'fmissing',out=>'fmissing.2.out',cmd=>'+fill-tags --no-version',args=>q[-- -S {PATH}/fmissing.txt -t 'N_MISSING:1=int(N_PASS(GT="mis"))' | grep -v ^#]);
@@ -1075,6 +1105,7 @@ run_test(\&test_vcf_convert,$opts,in=>'convert',out=>'convert.gs.gt.gen',args=>'
 run_test(\&test_vcf_convert,$opts,in=>'convert',out=>'convert.gs.gt.ids.gen',args=>'-g -,. --vcf-ids');
 run_test(\&test_vcf_convert,$opts,in=>'convert',out=>'convert.gs.gt.ids.gen6',args=>'-g -,. --vcf-ids --3N6');
 run_test(\&test_vcf_convert,$opts,in=>'convert',out=>'convert.gs.gt.samples',args=>'-g .,-');
+run_test(\&test_vcf_convert,$opts,in=>'view.subset-gt',out=>'convert.subset-gt.gen',args=>q[-g -,. -s A -i 'GT="het"']);
 run_test(\&test_vcf_convert_hs2vcf,$opts,h=>'convert.gs.gt.ids.gen',s=>'convert.gs.gt.samples',out=>'convert.gs.vcf',args=>' --vcf-ids -G');
 run_test(\&test_vcf_convert_hs2vcf,$opts,h=>'convert.gs.gt.ids.gen',s=>'convert.gs.gt.samples',out=>'convert.gs.noids.vcf',args=>'-G');
 run_test(\&test_vcf_convert_hs2vcf,$opts,h=>'convert.gs.gt.ids.3N6.gen',s=>'convert.gs.gt.samples',out=>'convert.gs.noids.vcf',args=>'--3N6 -G');
@@ -1251,6 +1282,9 @@ run_test(\&test_roh,$opts,in=>'roh.1',out=>'roh.1.4.out',args=>q[    -G30 --AF-d
 run_test(\&test_roh,$opts,in=>'roh.noalt',out=>'roh.noalt.1.out',args=>q[-s TARGET --AF-dflt 0.5]);
 run_test(\&test_roh,$opts,in=>'roh.noalt',out=>'roh.noalt.2.out',args=>q[-s TARGET --AF-dflt 0.5 --include-noalt]);
 run_test(\&test_roh,$opts,in=>'roh.noalt',out=>'roh.noalt.3.out',args=>q[-s TARGET --AF-dflt 0.5 --include-noalt -G30]);
+run_test(\&test_roh,$opts,in=>'roh.noalt',out=>'roh.noalt.4.out',args=>q[-s TARGET --AF-dflt 0.5 --include-noalt --include 'GT!="mis"']);
+run_test(\&test_roh,$opts,in=>'roh.filter-af',out=>'roh.filter-af.1.out',args=>q[-s TARGET --AF-dflt 0.4 --include 'AF>0.1']);
+run_test(\&test_roh,$opts,in=>'roh.filter-af',out=>'roh.filter-af.2.out',args=>q[-s TARGET --AF-dflt 0.4 --include 'INFO/AF>0.1']);
 run_test(\&test_gtcheck,$opts,in=>'gtcheck.gvcf.a',gts=>'gtcheck.gvcf.b',out=>'gtcheck.gvcf.1.out',args=>q[--keep-refs]);
 run_test(\&test_gtcheck,$opts,in=>'gtcheck.gvcf.b',gts=>'gtcheck.gvcf.a',out=>'gtcheck.gvcf.1.out',args=>q[--keep-refs]);
 run_test(\&test_gtcheck,$opts,in=>'gtcheck.gvcf.a',gts=>'gtcheck.gvcf.b',out=>'gtcheck.gvcf.2.out',args=>q[]);
