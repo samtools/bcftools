@@ -1149,7 +1149,7 @@ static void do_sample_stats(args_t *args, stats_t *stats, bcf_sr_t *reader, int 
                 update_dvaf(stats,line,ial,(float)iad/dp);
                 update_vaf(&stats->smpl_vaf[is],line,ial,(float)iad/dp);
             }
-            if ( jad && iad!=jad )
+            if ( jad && ial!=jal )
             {
                 update_dvaf(stats,line,jal,(float)jad/dp);
                 update_vaf(&stats->smpl_vaf[is],line,jal,(float)jad/dp);
