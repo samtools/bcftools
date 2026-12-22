@@ -1,0 +1,36 @@
+SN	0	number of samples:	1
+SN	0	number of records:	8
+SN	0	number of no-ALTs:	0
+SN	0	number of SNPs:	2
+SN	0	number of MNPs:	1
+SN	0	number of indels:	4
+SN	0	number of others:	1
+SN	0	number of multiallelic sites:	0
+SN	0	number of multiallelic SNP sites:	0
+TSTV	0	2	0	0.00	2	0	0.00
+SiS	0	1	1	1	0	4	0	0	4
+AF	0	0.000000	1	1	0	4	0	0	4
+AF	0	0.990000	1	1	0	0	0	0	0
+QUAL	0	.	2	2	0	4
+IDD	0	-3	1	1	0.20
+IDD	0	-1	1	1	0.30
+IDD	0	1	1	1	0.20
+IDD	0	2	1	1	0.20
+ST	0	A>C	0
+ST	0	A>G	0
+ST	0	A>T	0
+ST	0	C>A	0
+ST	0	C>G	0
+ST	0	C>T	1
+ST	0	G>A	1
+ST	0	G>C	0
+ST	0	G>T	0
+ST	0	T>A	0
+ST	0	T>C	0
+ST	0	T>G	0
+DP	0	10	8	100.000000	0	0.000000
+PSC	0	S1	0	1	1	2	0	4	10.0	8	0	0	0
+PSI	0	S1	0	0	0	0.00	2	2	0	0
+HWE	0	0.000000	5	0.990000	0.990000	0.990000
+HWE	0	0.990000	3	0.000000	0.000000	0.000000
+VAF	0	S1	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,1	0,0,0,0,3,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,2

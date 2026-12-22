@@ -937,6 +937,7 @@ static inline int get_iad(bcf1_t *line, bcf_fmt_t *ad_fmt_ptr, int ismpl, int ia
 }
 static inline void update_dvaf(stats_t *stats, bcf1_t *line, int ial, float vaf)
 {
+    if ( !(bcf_get_variant_type(line,ial) & VCF_INDEL) ) return;
     int len = line->d.var[ial].n;
     if ( len < -stats->m_indel ) len = -stats->m_indel;
     else if ( len > stats->m_indel ) len = stats->m_indel;
