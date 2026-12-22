@@ -1,0 +1,13 @@
+##fileformat=VCFv4.2
+##contig=<ID=chr1,length=10000>
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=AD,Number=R,Type=Integer,Description="Allelic depths">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S1
+chr1	100	.	A	AT	.	.	.	GT:AD	0/1:8,2
+chr1	200	.	A	ATT	.	.	.	GT:AD	0/1:8,2
+chr1	300	.	AT	A	.	.	.	GT:AD	0/1:7,3
+chr1	400	.	ACGT	A	.	.	.	GT:AD	0/1:8,2
+chr1	500	.	C	T	.	.	.	GT:AD	0/1:2,8
+chr1	600	.	G	A	.	.	.	GT:AD	1/1:0,10
+chr1	700	.	AC	GT	.	.	.	GT:AD	1/1:0,10
+chr1	800	.	ACG	TT	.	.	.	GT:AD	1/1:0,10
