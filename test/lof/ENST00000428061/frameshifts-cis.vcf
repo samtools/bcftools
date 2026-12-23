@@ -1,0 +1,9 @@
+##fileformat=VCFv4.2
+##contig=<ID=22,length=9783>
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##INFO=<ID=EXP,Number=1,Type=String,Description="Expected LOF|LOF_FILTERS|LOF_FLAGS|LOF_REGION|LOF_INFO of +lof --info with haplotype-aware csq">
+##INFO=<ID=EXPL,Number=1,Type=String,Description="Expected LOF|LOF_FILTERS|LOF_FLAGS|LOF_REGION|LOF_INFO of +lof --info with csq -l">
+##Description="A 1 bp deletion and a 1 bp insertion 15 bases apart on one haplotype: frameshifts with csq -l, in frame with haplotype-aware csq"
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	SAMPLE
+22	80	.	CA	C	.	.	EXP=.|.|.|.|.;EXPL=HC|.|.|nmd_target|dist_last_exon:604&stop_dist_last_exon:424&dist_cds_start:240&phylocsf_too_short	GT	0|1
+22	95	.	G	GC	.	.	EXP=.|.|.|.|.;EXPL=HC|.|.|nmd_target|dist_last_exon:589&stop_dist_last_exon:327&dist_cds_start:337&phylocsf_too_short	GT	0|1

@@ -1,0 +1,9 @@
+##fileformat=VCFv4.2
+##contig=<ID=22,length=9783>
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##INFO=<ID=EXP,Number=1,Type=String,Description="Expected LOF|LOF_FILTERS|LOF_FLAGS|LOF_REGION|LOF_INFO of +lof --info with haplotype-aware csq">
+##INFO=<ID=EXPL,Number=1,Type=String,Description="Expected LOF|LOF_FILTERS|LOF_FLAGS|LOF_REGION|LOF_INFO of +lof --info with csq -l">
+##Description="A frameshift and, before its new stop, an insertion of TAAGG whose TAA is in the new frame: the stop is the base before the insertion"
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	SAMPLE
+22	26	.	GA	G	.	.	EXP=HC|.|.|start_proximal|dist_last_exon:658&stop_dist_last_exon:613&dist_cds_start:51&phylocsf_too_short;EXPL=HC|.|.|nmd_target|dist_last_exon:658&stop_dist_last_exon:424&dist_cds_start:240&phylocsf_too_short	GT	0|1
+22	72	.	C	CTAAGG	.	.	EXP=.|.|.|.|.;EXPL=HC|.|.|nmd_target|dist_last_exon:612&stop_dist_last_exon:424&dist_cds_start:240&phylocsf_too_short	GT	0|1
