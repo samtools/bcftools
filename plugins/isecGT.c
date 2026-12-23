@@ -1,5 +1,5 @@
 /*
-    Copyright (C) 2016-2025 Genome Research Ltd.
+    Copyright (C) 2016-2026 Genome Research Ltd.
 
     Author: Petr Danecek <pd3@sanger.ac.uk>
 
@@ -176,6 +176,11 @@ int run(int argc, char **argv)
         bcf1_t *line_b = bcf_sr_get_line(args->sr,1);
         int ngt_a = bcf_get_genotypes(args->hdr_a, line_a, &args->arr_a, &args->narr_a);
         int ngt_b = bcf_get_genotypes(args->hdr_b, line_b, &args->arr_b, &args->narr_b);
+        if ( ngt_a<=0 || ngt_b<=0 )    // GT not present, nothing to compare
+        {
+            if ( bcf_write(args->out_fh, args->hdr_a, line_a)!=0 ) error("[%s] Error: cannot write to %s\n", __func__,args->output_fname);
+            continue;
+        }
         assert( ngt_a==ngt_b );     // todo
         ngt_a /= smpl->n;
         ngt_b /= smpl->n;

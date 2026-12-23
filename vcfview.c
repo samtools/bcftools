@@ -359,11 +359,11 @@ int subset_vcf(args_t *args, bcf1_t *line)
         free(ac_sub);
     }
 
-    bcf_fmt_t *gt_fmt;
-    if ( args->gt_type && (gt_fmt=bcf_get_fmt(args->hdr,line,"GT")) )
+    if ( args->gt_type )
     {
+        bcf_fmt_t *gt_fmt = bcf_get_fmt(args->hdr,line,"GT");   // NULL if GT not present
         int nhet = 0, nhom = 0, nmiss = 0;
-        for (i=0; i<line->n_sample; i++)
+        for (i=0; gt_fmt && i<line->n_sample; i++)
         {
             int type = bcf_gt_type(gt_fmt,i,NULL,NULL);
             if ( type==GT_HET_RA || type==GT_HET_AA )

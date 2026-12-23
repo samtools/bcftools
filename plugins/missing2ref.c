@@ -1,6 +1,6 @@
 /*  plugins/missing2ref.c -- sets missing genotypes to reference allele.
 
-    Copyright (C) 2014-2021 Genome Research Ltd.
+    Copyright (C) 2014-2026 Genome Research Ltd.
 
     Author: Petr Danecek <pd3@sanger.ac.uk>
 
@@ -43,7 +43,7 @@ const char *about(void)
 
 const char *usage(void)
 {
-    return 
+    return
         "\n"
         "About: Set missing genotypes\n"
         "Usage: bcftools +missing2ref [General Options] -- [Plugin Options]\n"
@@ -72,7 +72,7 @@ int init(int argc, char **argv, bcf_hdr_t *in, bcf_hdr_t *out)
     };
     while ((c = getopt_long(argc, argv, "mp?h",loptions,NULL)) >= 0)
     {
-        switch (c) 
+        switch (c)
         {
             case 'p': new_gt = bcf_gt_phased(0); break;
             case 'm': use_major = 1; break;
@@ -89,8 +89,9 @@ int init(int argc, char **argv, bcf_hdr_t *in, bcf_hdr_t *out)
 bcf1_t *process(bcf1_t *rec)
 {
     int ngts = bcf_get_genotypes(in_hdr, rec, &gts, &mgts);
+    if ( ngts<=0 ) return rec;  // GT not present
     int i, changed = 0;
-    
+
     // Calculating allele frequency for each allele and determining major allele
     // only do this if use_major is true
     int majorAllele = -1;

@@ -1727,6 +1727,7 @@ static void merge_format_genotype(args_t *args, bcf1_t **lines, int nlines, bcf_
         int ntmp2 = args->ntmp_arr2 / 4;
         int ngts2 = bcf_get_genotypes(args->hdr,lines[i],&args->tmp_arr2,&ntmp2);
         args->ntmp_arr2 = ntmp2 * 4;
+        if ( ngts2<=0 ) continue;   // GT not present
         ngts2 /= nsmpl;
         int ploidy_changed = ngts - ngts2;
         if ( ngts < ngts2 ) ngts = gt_array_grow_ploidy(args,&args->tmp_arr1,&args->ntmp_arr1,ngts,ngts2,nsmpl);

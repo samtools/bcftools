@@ -432,6 +432,7 @@ bcf1_t *process(bcf1_t *rec)
     if ( !rec->n_sample ) return rec;
 
     int ngts = bcf_get_genotypes(args->in_hdr, rec, &args->gts, &args->mgts);
+    if ( ngts<=0 ) return rec;  // GT not present
     ngts /= rec->n_sample;
     int i, j, changed = 0;
 
@@ -605,7 +606,7 @@ bcf1_t *process(bcf1_t *rec)
             else if ( args->new_mask & GT_X_VAF )
                 changed += set_gt(args->gts + i*ngts, ngts, args->xarr[i]);
             else if ( args->new_mask & GT_INVPHASE )
-                changed += invert_phase_gt(args->gts, ngts);
+                changed += invert_phase_gt(args->gts + i*ngts, ngts);
             else
                 changed += set_gt(args->gts + i*ngts, ngts, args->new_gt);
         }

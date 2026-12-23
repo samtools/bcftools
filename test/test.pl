@@ -317,6 +317,7 @@ run_test(\&test_vcf_query,$opts,in=>'query.filter-or',out=>'query.filter-or.2.ou
 run_test(\&test_atomize_join,$opts);
 run_test(\&test_atomize_join_issues,$opts);
 run_test(\&test_atomize_join_summary,$opts);
+run_test(\&test_vcf_norm,$opts,in=>'nogt.2',out=>'nogt.norm.1.out',args=>q[-m +any]);
 run_test(\&test_vcf_norm,$opts,in=>'atomize.join.multiallelic',out=>'atomize.join.multiallelic.out',args=>'-A all');
 run_test(\&test_vcf_norm,$opts,in=>'atomize.join.adjacent_phased_snvs',out=>'atomize.join.adjacent_phased_snvs.out',args=>'-A all');
 run_test(\&test_vcf_norm,$opts,in=>'atomize.join.adjacent_snvs_no_gt',out=>'atomize.join.adjacent_snvs_no_gt.out',args=>'-A all');
@@ -436,6 +437,8 @@ run_test(\&test_vcf_query,$opts,in=>'filter.ac-af-subscripts',out=>'filter.ac-af
 run_test(\&test_vcf_query,$opts,in=>'filter.ac-af-subscripts',out=>'filter.ac-af-subscripts.1.out',args=>q[-f'%POS\\n' -i'SUM(AC[0,2])=4 && SUM(AF[0,2])=0.5']);
 run_test(\&test_vcf_query,$opts,in=>'filter.ac-af-subscripts',out=>'filter.ac-af-subscripts.3.out',args=>q[-f'%POS\\n' -i'AC[99]="." && AF[99]="." && EXPECTED_AC[99]="." && EXPECTED_AF[99]="."']);
 run_test(\&test_vcf_query,$opts,in=>'filter.ac-af-subscripts',args=>q[-f'%POS\\n' -i'AC[GT]>0'],expected_failure=>1,expected_error=>'GT subscripts can be used only with Number=R tags');
+run_test(\&test_vcf_view,$opts,in=>'nogt',out=>'nogt.view.1.out',args=>q[-H -g het]);
+run_test(\&test_vcf_view,$opts,in=>'nogt',out=>'nogt.view.2.out',args=>q[-H -g ^het]);
 run_test(\&test_vcf_view,$opts,in=>'view.filter-cache',out=>'view.filter-cache.1.out',args=>q[-H -v snps -i'AC[0]>0']);
 run_test(\&test_vcf_view,$opts,in=>'view.filter-cache',out=>'view.filter-cache.1.out',args=>q[-H -v snps -i'AF[0]>0']);
 run_test(\&test_vcf_view,$opts,in=>'view.filter-cache',out=>'view.filter-cache.1.out',args=>q[-H -v snps -i'SUM(FMT/AD[GT])>15']);
@@ -577,6 +580,7 @@ run_test(\&test_vcf_call,$opts,in=>'call-G.2',out=>'call-G.2.1.out',args=>'-mv -
 run_test(\&test_vcf_call,$opts,in=>'call.af-fixation',out=>'call.af-fixation.1.out',args=>'-m');
 run_test(\&test_vcf_call,$opts,in=>'call.af-fixation',out=>'call.af-fixation.2.out',args=>'-m -G {PATH}/call.af-fixation.txt');
 run_test(\&test_vcf_call,$opts,in=>'call.af-fixation',out=>'call.af-fixation.3.out',args=>'-m -G {PATH}/call.af-fixation.txt -a GP,GQ');
+run_test(\&test_vcf_filter,$opts,in=>'nogt',out=>'nogt.1.out',args=>q[-S. -e'FMT/DP<10'],reg=>'');
 run_test(\&test_vcf_filter,$opts,in=>'view.filter',out=>'view.filter.6.out',args=>q[-S. -e'TXT0="text"'],reg=>'');
 run_test(\&test_vcf_filter,$opts,in=>'view.filter',out=>'view.filter.7.out',args=>q[-S. -e'FMT/FRS[*:1]="BB"'],reg=>'');
 run_test(\&test_vcf_filter,$opts,in=>'view.filter',out=>'view.filter.8.out',args=>q[-S. -e'FMT/FGS[*:0]="AAAAAA"'],reg=>'');
@@ -772,12 +776,18 @@ run_test(\&test_vcf_plugin,$opts,in=>'checkploidy',out=>'checkploidy.out',cmd=>'
 run_test(\&test_vcf_plugin,$opts,in=>'checkploidy.2',out=>'checkploidy.2.out',cmd=>'+check-ploidy --no-version');
 run_test(\&test_vcf_plugin,$opts,in=>'checkploidy.2',out=>'checkploidy.3.out',cmd=>'+check-ploidy --no-version',args=>'-- -m');
 run_test(\&test_vcf_plugin,$opts,in=>'plugin1',out=>'missing2ref.out',cmd=>'+missing2ref --no-version');
+run_test(\&test_vcf_plugin,$opts,in=>'nogt',out=>'nogt.1.out',index=>['nogt.2'],cmd=>'+isecGT',args=>'{TMP}/nogt.2.vcf.gz');
+run_test(\&test_vcf_plugin,$opts,in=>'nogt.2',out=>'nogt.isecGT.out',index=>['nogt'],cmd=>'+isecGT',args=>'{TMP}/nogt.vcf.gz');
+run_test(\&test_vcf_plugin,$opts,in=>'nogt',out=>'nogt.missing2ref.1.out',cmd=>'+missing2ref --no-version',args=>'-- -m');
+run_test(\&test_vcf_plugin,$opts,in=>'nogt',out=>'nogt.setGT.1.out',cmd=>'+setGT --no-version',args=>'-- -t a -n c:1/1');
+run_test(\&test_vcf_plugin,$opts,in=>'nogt',out=>'nogt.setGT.2.out',cmd=>'+setGT --no-version',args=>'-- -t . -n M');
 run_test(\&test_vcf_plugin,$opts,in=>'setGT.missing',out=>'setGT.missing.1.out',cmd=>'+setGT --no-version',args=>'-- -t ./x -n 0');
 run_test(\&test_vcf_plugin,$opts,in=>'plugin1',out=>'missing2ref.out',cmd=>'+setGT --no-version',args=>'-- -t . -n 0');
 run_test(\&test_vcf_plugin,$opts,in=>'setGT',out=>'setGT.1.out',cmd=>'+setGT --no-version',args=>'-- -t q -n 0 -i \'GT~"." && FMT/DP=30 && GQ=150\'');
 run_test(\&test_vcf_plugin,$opts,in=>'setGT.2',out=>'setGT.2.out',cmd=>'+setGT --no-version',args=>'-- -t q -n . -i \'GT[@{QPATH}/setGT.samples.txt]="het"\'');
 run_test(\&test_vcf_plugin,$opts,in=>'setGT.2',out=>'setGT.3.out',cmd=>'+setGT --no-version',args=>'-- -t q -n . -i \'GT[@{QPATH}/setGT.samples.txt]="het" & binom(AD[@{QPATH}/setGT.samples.txt])<0.1\'');
 run_test(\&test_vcf_plugin,$opts,in=>'setGT.2',out=>'setGT.2.1.out',cmd=>'+setGT --no-version',args=>'-- -t a -n i');
+run_test(\&test_vcf_plugin,$opts,in=>'setGT.2',out=>'setGT.2.1.out',cmd=>'+setGT --no-version',args=>'-- -t q -n i -i \'GT="het"\'');
 run_test(\&test_vcf_plugin,$opts,in=>'setGT.3',out=>'setGT.3.1.out',cmd=>'+setGT --no-version',args=>'-- -t a -n pM');
 run_test(\&test_vcf_plugin,$opts,in=>'setGT.3',out=>'setGT.3.2.out',cmd=>'+setGT --no-version',args=>'-- -t a -n pm');
 run_test(\&test_vcf_plugin,$opts,in=>'setGT.3',out=>'setGT.3.3.out',cmd=>'+setGT --no-version',args=>'-- -t a -n c:1');
