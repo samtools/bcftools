@@ -402,6 +402,7 @@ static void set_genotypes(args_t *args, bcf1_t *line, int pass_site)
     has_ac = has_ac==line->n_allele-1 ? 1 : 0;
 
     int new_gt = 0, ngts = bcf_get_format_int32(args->hdr, line, "GT", &args->tmpi, &args->ntmpi);
+    if ( ngts<=0 ) return;  // no FORMAT/GT in this record, nothing to set
     ngts /= bcf_hdr_nsamples(args->hdr);
     if ( args->set_gts==SET_GTS_MISSING ) new_gt = bcf_gt_missing;
     else if ( args->set_gts==SET_GTS_REF ) new_gt = bcf_gt_unphased(0);

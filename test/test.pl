@@ -648,6 +648,7 @@ run_test(\&test_vcf_filter,$opts,in=>'filter.8',out=>'filter.37.out',args=>q[-S 
 run_test(\&test_vcf_filter,$opts,in=>'filter.8',out=>'filter.37.out',args=>q[-S . -e 'ABS(AO[1:])==2']);
 run_test(\&test_vcf_filter,$opts,in=>'filter.missing-an',out=>'filter.missing-an.1.out',args=>q[-S . -e 'FMT/DP<5']);
 run_test(\&test_vcf_filter,$opts,in=>'filter.missing-an',out=>'filter.missing-an.2.out',args=>q[-S 0 -e 'FMT/DP<5']);
+run_test(\&test_vcf_filter,$opts,in=>'filter.no-gt',out=>'filter.no-gt.out',args=>q[-S . -e 'FMT/DP<5']);
 run_test(\&test_vcf_filter,$opts,in=>'filter.10',out=>'filter.38.out',args=>q[-i 'sum(AD[*]) > FORMAT/DP']);
 run_test(\&test_vcf_filter,$opts,in=>'filter.10',out=>'filter.38.out',args=>q[-i 'FORMAT/DP < sum(AD[*])']);
 run_test(\&test_vcf_filter,$opts,in=>'filter.10',out=>'filter.39.out',args=>q[-i 'sum(AD[*]) < FORMAT/DP']);
