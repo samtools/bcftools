@@ -1041,21 +1041,25 @@ static inline void sample_gt_stats(args_t *args, stats_t *stats, bcf1_t *line, i
         {
             int ref = bcf_acgt2int(*line->d.allele[0]);
             int alt = bcf_acgt2int(*line->d.allele[ial]);
-            if ( alt<0 ) return;
-            if ( abs(ref-alt)==2 )
-                stats->smpl_ts[ismpl]++;
-            else
-                stats->smpl_tv[ismpl]++;
+            if ( ref>=0 && alt>=0 )
+            {
+                if ( abs(ref-alt)==2 )
+                    stats->smpl_ts[ismpl]++;
+                else
+                    stats->smpl_tv[ismpl]++;
+            }
         }
         if ( gt != GT_HOM_RR && line->d.var[jal].type&VCF_SNP && ial!=jal )
         {
             int ref = bcf_acgt2int(*line->d.allele[0]);
             int alt = bcf_acgt2int(*line->d.allele[jal]);
-            if ( alt<0 ) return;
-            if ( abs(ref-alt)==2 )
-                stats->smpl_ts[ismpl]++;
-            else
-                stats->smpl_tv[ismpl]++;
+            if ( ref>=0 && alt>=0 )
+            {
+                if ( abs(ref-alt)==2 )
+                    stats->smpl_ts[ismpl]++;
+                else
+                    stats->smpl_tv[ismpl]++;
+            }
         }
     }
     if ( var_type&VCF_INDEL )
@@ -1089,8 +1093,8 @@ static inline void sample_gt_stats(args_t *args, stats_t *stats, bcf1_t *line, i
         if ( stats->smpl_frm_shifts )
         {
             assert( ial<line->n_allele && jal<line->n_allele );
-            stats->smpl_frm_shifts[ismpl*3 + args->tmp_frm[ial]]++;
-            stats->smpl_frm_shifts[ismpl*3 + args->tmp_frm[jal]]++;
+            if ( bcf_get_variant_type(line,ial)&VCF_INDEL ) stats->smpl_frm_shifts[ismpl*3 + args->tmp_frm[ial]]++;
+            if ( bcf_get_variant_type(line,jal)&VCF_INDEL ) stats->smpl_frm_shifts[ismpl*3 + args->tmp_frm[jal]]++;
         }
     }
 }
@@ -1149,7 +1153,7 @@ static void do_sample_stats(args_t *args, stats_t *stats, bcf_sr_t *reader, int 
                 update_dvaf(stats,line,ial,(float)iad/dp);
                 update_vaf(&stats->smpl_vaf[is],line,ial,(float)iad/dp);
             }
-            if ( jad && iad!=jad )
+            if ( jad && ial!=jal )
             {
                 update_dvaf(stats,line,jal,(float)jad/dp);
                 update_vaf(&stats->smpl_vaf[is],line,jal,(float)jad/dp);

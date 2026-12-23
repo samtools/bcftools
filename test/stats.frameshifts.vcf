@@ -1,0 +1,8 @@
+##fileformat=VCFv4.2
+##contig=<ID=1,length=1000>
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	het	hom	multi
+1	100	.	A	AT	.	.	.	GT	0/1	1/1	0/0
+1	200	.	C	CTTT,G	.	.	.	GT	0/0	0/0	1/2
+1	400	.	A	N,AT	.	.	.	GT	0/0	0/0	1/2
+1	500	.	N	C	.	.	.	GT	0/1	0/0	0/0
