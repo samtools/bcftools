@@ -1,0 +1,10 @@
+##fileformat=VCFv4.5
+##contig=<ID=chr1,length=1000>
+##INFO=<ID=DP,Number=1,Type=Integer,Description="Depth">
+##INFO=<ID=CSQ,Number=.,Type=String,Description="Consequence annotations from Ensembl VEP. Format: Consequence|SYMBOL">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+##FORMAT=<ID=LEN,Number=1,Type=Integer,Description="Length of the reference block">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S1
+chr1	100	.	T	<*>	.	.	DP=5;CSQ=intergenic_variant|.	GT:LEN	0/0:201
+chr1	200	.	C	G	.	.	DP=7;CSQ=missense_variant|GENE1	GT:LEN	0/1:1
+chr1	400	.	G	<*>	.	.	DP=3;CSQ=intergenic_variant|.	GT:LEN	0/0:101

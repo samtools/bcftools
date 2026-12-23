@@ -1,0 +1,11 @@
+##fileformat=VCFv4.3
+##contig=<ID=chr1,length=1000>
+##ALT=<ID=DEL,Description="Deletion">
+##INFO=<ID=END,Number=1,Type=Integer,Description="End">
+##INFO=<ID=SVLEN,Number=A,Type=Integer,Description="SV length">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	S1
+chr1	100	.	T	<DEL>	.	.	END=300	GT	0/1
+chr1	150	.	A	<DEL>	.	.	SVLEN=-100	GT	0/1
+chr1	200	.	C	G	.	.	.	GT	0/1
+chr1	400	.	G	<DEL>	.	.	END=500	GT	0/1

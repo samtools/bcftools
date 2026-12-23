@@ -54,6 +54,11 @@ run_test(\&test_vcf_stats,$opts,in=>['stats.vaf'],out=>'stats.vaf.1.chk',args=>q
 run_test(\&test_vcf_stats,$opts,in=>['stats.frameshifts'],out=>'stats.frameshifts.chk',args=>q[-s - -E {PATH}/stats.frameshifts.exons.txt],pipe=>q[grep -E '^(PSC|PSI)[[:space:]]']);
 run_test(\&test_vcf_stats,$opts,in=>['stats.vaf-equal-ad'],out=>'stats.vaf-equal-ad.chk',args=>q[-s -],pipe=>q[grep -E '^(IDD|VAF)[[:space:]]']);
 run_test(\&test_vcf_stats,$opts,in=>['stats.missing-dp'],out=>'stats.missing-dp.chk',args=>'');
+# rlen from FORMAT/LEN on <*> must not depend on the fields parsed (#2633)
+run_test(\&test_vcf_stats,$opts,in=>['rlen.len'],out=>'rlen.len.stats.chk',args=>'-r chr1:200',pipe=>q[grep ^SN]);
+run_test(\&test_vcf_stats,$opts,in=>['rlen.len'],out=>'rlen.len.stats.chk',args=>'-t chr1:200 --targets-overlap 1',pipe=>q[grep ^SN]);
+run_test(\&test_vcf_stats,$opts,in=>['rlen.len'],out=>'rlen.len.stats.chk',args=>'-r chr1:200 --regions-overlap 2',pipe=>q[grep ^SN]);
+run_test(\&test_vcf_stats,$opts,in=>['rlen.len'],out=>'rlen.len.stats.chk',args=>'-t chr1:200 --targets-overlap 2',pipe=>q[grep ^SN]);
 run_test(\&test_vcf_isec,$opts,in=>['isec.match-id.1.1','isec.match-id.1.2'],out=>'isec.match-id.1.out',args=>'-n =2 -w 2 --no-version');
 run_test(\&test_vcf_isec,$opts,in=>['isec.match-id.1.1','isec.match-id.1.2'],out=>'isec.match-id.2.out',args=>'-n =2 -w 2 -c id --no-version');
 run_test(\&test_vcf_isec,$opts,in=>['isec.a','isec.b'],out=>'isec.ab.out',args=>'-n =2');
@@ -517,6 +522,16 @@ run_test(\&test_vcf_view,$opts,in=>'overlap',out=>'overlap.2.out',args=>q[-H -t 
 run_test(\&test_vcf_view,$opts,in=>'overlap',out=>'overlap.neg0.out',args=>q[-H -t ^chr1:100-200 --targets-overlap 0]);
 run_test(\&test_vcf_view,$opts,in=>'overlap',out=>'overlap.neg1.out',args=>q[-H -t ^chr1:100-200 --targets-overlap 1]);
 run_test(\&test_vcf_view,$opts,in=>'overlap',out=>'overlap.neg2.out',args=>q[-H -t ^chr1:100-200 --targets-overlap 2]);
+# rlen from INFO/END, INFO/SVLEN or FORMAT/LEN must not depend on the fields used in the format (#2633): region overlap, %END
+run_test(\&test_vcf_query,$opts,in=>'rlen.end',out=>'rlen.end.query.out',args=>q[-r chr1:200 -f '%POS\\n']);
+run_test(\&test_vcf_query,$opts,in=>'rlen.end',out=>'rlen.end.query.out',args=>q[-t chr1:200 --targets-overlap 1 -f '%POS\\n']);
+run_test(\&test_vcf_query,$opts,in=>'rlen.len',out=>'rlen.len.query.out',args=>q[-r chr1:200 -f '%POS\\n']);
+run_test(\&test_vcf_query,$opts,in=>'rlen.len',out=>'rlen.len.query.out',args=>q[-t chr1:200 --targets-overlap 1 -f '%POS\\n']);
+run_test(\&test_vcf_query,$opts,in=>'rlen.end',out=>'rlen.end.query.out',args=>q[-r chr1:200 --regions-overlap 2 -f '%POS\\n']);
+run_test(\&test_vcf_query,$opts,in=>'rlen.end',out=>'rlen.end.query.out',args=>q[-t chr1:200 --targets-overlap 2 -f '%POS\\n']);
+run_test(\&test_vcf_query,$opts,in=>'rlen.len',out=>'rlen.len.query.out',args=>q[-r chr1:200 --regions-overlap 2 -f '%POS\\n']);
+run_test(\&test_vcf_query,$opts,in=>'rlen.len',out=>'rlen.len.query.out',args=>q[-t chr1:200 --targets-overlap 2 -f '%POS\\n']);
+run_test(\&test_vcf_query,$opts,in=>'rlen.len',out=>'rlen.len.query-end.out',args=>q[-f '%POS\\t%END\\t%END0\\n']);
 run_test(\&test_vcf_64bit,$opts,in=>'view64bit.1',out=>'view64bit.1.out',do_bcf=>1);
 run_test(\&test_vcf_64bit,$opts,in=>'view64bit.2',out=>'view64bit.2.out',do_bcf=>1);
 run_test(\&test_vcf_64bit,$opts,in=>'view64bit.3',out=>'view64bit.3.out');     # large coordinates don't work with BCF
@@ -1001,6 +1016,12 @@ run_test(\&test_vcf_plugin,$opts,in=>'split-vep',out=>'split-vep.11.out',cmd=>'+
 run_test(\&test_vcf_plugin,$opts,in=>'split-vep',out=>'split-vep.12.out',cmd=>'+split-vep',args=>qq[-t 1:14464 -f '%POS\\t%CSQ\\n' -A tab -d]);
 run_test(\&test_vcf_plugin,$opts,in=>'split-vep',out=>'split-vep.12.2.out',cmd=>'+split-vep',args=>qq[-t 1:14464 -f '%POS\\t%CSQ\\n' -A tab -d -H]);
 run_test(\&test_vcf_plugin,$opts,in=>'split-vep',out=>'split-vep.12.3.out',cmd=>'+split-vep',args=>qq[-t 1:14464 -f '%POS\\t%CSQ\\n' -A tab -d -HH]);
+# rlen from FORMAT/LEN on <*> must not depend on the fields parsed (#2633): region overlap, %END
+run_test(\&test_vcf_plugin,$opts,in=>'rlen.len',out=>'rlen.len.split-vep.out',cmd=>'+split-vep',args=>qq[-r chr1:200 -f '%POS\\t%Consequence\\n']);
+run_test(\&test_vcf_plugin,$opts,in=>'rlen.len',out=>'rlen.len.split-vep.out',cmd=>'+split-vep',args=>qq[-t chr1:200 --targets-overlap 1 -f '%POS\\t%Consequence\\n']);
+run_test(\&test_vcf_plugin,$opts,in=>'rlen.len',out=>'rlen.len.split-vep.out',cmd=>'+split-vep',args=>qq[-r chr1:200 --regions-overlap 2 -f '%POS\\t%Consequence\\n']);
+run_test(\&test_vcf_plugin,$opts,in=>'rlen.len',out=>'rlen.len.split-vep.out',cmd=>'+split-vep',args=>qq[-t chr1:200 --targets-overlap 2 -f '%POS\\t%Consequence\\n']);
+run_test(\&test_vcf_plugin,$opts,in=>'rlen.len',out=>'rlen.len.split-vep-end.out',cmd=>'+split-vep',args=>qq[-f '%POS\\t%END\\t%Consequence\\n']);
 run_test(\&test_vcf_plugin,$opts,in=>'split-vep',out=>'split-vep.12.4.out',cmd=>'+split-vep',args=>qq[-t 1:14464 -f '%POS\\t%CSQ\\n' -A @@@ -d -H]);
 run_test(\&test_vcf_plugin,$opts,in=>'split-vep.4',out=>'split-vep.13.out',cmd=>'+split-vep',args=>qq[-f '%POS\\t%BCSQ\\n' -a BCSQ -A tab -d]);
 run_test(\&test_vcf_plugin,$opts,in=>'split-vep.4',out=>'split-vep.13.out',cmd=>'+split-vep',args=>qq[-f '%POS\\t%BCSQ\\n'         -A tab -d]);
@@ -1820,7 +1841,16 @@ sub test_vcf_query
     bgzip_tabix_vcf($opts,$args{in});
     $args{args} =~ s/{PATH}/$$opts{path}/g;
     test_cmd($opts,%args,cmd=>"$$opts{bin}/bcftools query $args{args} $$opts{tmp}/$args{in}.vcf.gz", exp_fix=>1);
-    test_cmd($opts,%args,cmd=>"$$opts{bin}/bcftools view -Ob $$opts{tmp}/$args{in}.vcf.gz | $$opts{bin}/bcftools query $args{args}", exp_fix=>1);
+    if ( $args{args} =~ /(^|\s)(-r|-R|--regions|--regions-file)(\s|$)/ )
+    {
+        # regions require an index, cannot stream BCF
+        bgzip_index_bcf($opts,$args{in});
+        test_cmd($opts,%args,cmd=>"$$opts{bin}/bcftools query $args{args} $$opts{tmp}/$args{in}.bcf", exp_fix=>1);
+    }
+    else
+    {
+        test_cmd($opts,%args,cmd=>"$$opts{bin}/bcftools view -Ob $$opts{tmp}/$args{in}.vcf.gz | $$opts{bin}/bcftools query $args{args}", exp_fix=>1);
+    }
 }
 sub test_vcf_convert
 {
