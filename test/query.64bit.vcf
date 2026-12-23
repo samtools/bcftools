@@ -1,0 +1,4 @@
+##fileformat=VCFv4.2
+##contig=<ID=chr1,length=50000000000>
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
+chr1	42949672950	.	GAC	G	.	.	.
