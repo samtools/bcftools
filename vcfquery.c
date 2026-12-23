@@ -1,6 +1,6 @@
 /*  vcfquery.c -- Extracts fields from VCF/BCF file.
 
-    Copyright (C) 2013-2025 Genome Research Ltd.
+    Copyright (C) 2013-2026 Genome Research Ltd.
 
     Author: Petr Danecek <pd3@sanger.ac.uk>
 
@@ -278,7 +278,7 @@ int main_vcfquery(int argc, char *argv[])
     {
         {"help",0,0,'h'},
         {"list-samples",0,0,'l'},
-        {"disable-automatic-newline",required_argument,NULL,'N'},
+        {"disable-automatic-newline",no_argument,NULL,'N'},
         {"include",1,0,'i'},
         {"exclude",1,0,'e'},
         {"print-filtered",1,0,'F'},

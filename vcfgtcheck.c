@@ -1,6 +1,6 @@
 /*  vcfgtcheck.c -- Check sample identity.
 
-    Copyright (C) 2013-2025 Genome Research Ltd.
+    Copyright (C) 2013-2026 Genome Research Ltd.
 
     Author: Petr Danecek <pd3@sanger.ac.uk>
 
@@ -1193,10 +1193,11 @@ static void usage(void)
     fprintf(stderr, "        --distinctive-sites            Find sites that can distinguish between at least NUM sample pairs.\n");
     fprintf(stderr, "                  NUM[,MEM[,TMP]]          If the number is smaller or equal to 1, it is interpreted as the fraction of pairs.\n");
     fprintf(stderr, "                                           The optional MEM string sets the maximum memory used for in-memory sorting [500M]\n");
+    fprintf(stderr, "                                           The option implies -E 0\n");
 #ifdef _WIN32
     fprintf(stderr, "                                           and TMP is a prefix of temporary files used by external sorting [/bcftools.XXXXXX]\n");
 #else
-    fprintf(stderr, "                                           and TMP is a prefix of temporary files used by external sorting [/tmp/bcftools.XXXXXX]\n");
+    fprintf(stderr, "                                           and TMP is a prefix of temporary files used by external sorting [/tmp/bcftools-gtcheckXXXXXX]\n");
 #endif
     fprintf(stderr, "        --dry-run                      Stop after first record to estimate required time\n");
     fprintf(stderr, "    -E, --error-probability INT        Phred-scaled probability of genotyping error, 0 for faster but less accurate results [40]\n");
@@ -1215,7 +1216,7 @@ static void usage(void)
     fprintf(stderr, "    -r, --regions REGION               Restrict to comma-separated list of regions\n");
     fprintf(stderr, "    -R, --regions-file FILE            Restrict to regions listed in a file\n");
     fprintf(stderr, "        --regions-overlap 0|1|2        Include if POS in the region (0), record overlaps (1), variant overlaps (2) [1]\n");
-    fprintf(stderr, "    -s, --samples [qry|gt]:LIST        List of query or -g samples, \"-\" to select all samples (by default all samples are compared)\n");
+    fprintf(stderr, "    -s, --samples [qry|gt]:LIST        List of query or -g samples, \"qry:-\" or \"gt:-\" to select all samples (by default all samples are compared)\n");
     fprintf(stderr, "    -S, --samples-file [qry|gt]:FILE   File with the query or -g samples to compare\n");
     fprintf(stderr, "    -t, --targets REGION               Similar to -r but streams rather than index-jumps\n");
     fprintf(stderr, "    -T, --targets-file FILE            Similar to -R but streams rather than index-jumps\n");
@@ -1278,7 +1279,6 @@ int main_vcfgtcheck(int argc, char *argv[])
         {"keep-refs",0,0,9},
         {"help",0,0,'h'},
         {"genotypes",1,0,'g'},
-        {"plot",1,0,'p'},
         {"samples",1,0,'s'},
         {"samples-file",1,0,'S'},
         {"n-matches",1,0,2},
@@ -1412,11 +1412,11 @@ int main_vcfgtcheck(int argc, char *argv[])
                 if ( *tmp )
                 {
                     if ( *tmp!=',' ) error("Could not parse: --distinctive-sites %s\n", optarg);
-                    tmp++;
-                    free(args->es_max_mem);
-                    args->es_max_mem = strdup(tmp);
+                    char *mem = ++tmp;
                     while ( *tmp && *tmp!=',' ) tmp++;
                     if ( *tmp ) { *tmp = 0; args->es_tmp_prefix = tmp+1; }
+                    free(args->es_max_mem);
+                    args->es_max_mem = strdup(mem);
                 }
                 args->gt_err = 0;
                 break;

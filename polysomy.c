@@ -1,6 +1,6 @@
 /* The MIT License
 
-   Copyright (c) 2013-2021 Genome Research Ltd.
+   Copyright (c) 2013-2026 Genome Research Ltd.
 
    Author: Petr Danecek <pd3@sanger.ac.uk>
 
@@ -708,8 +708,8 @@ int main_polysomy(int argc, char *argv[])
                 break;
             case 'm':
                 args->min_fraction = strtod(optarg,&tmp);
-                if ( *tmp ) error("Could not parse: -n %s\n", optarg);
-                if ( args->min_fraction<0 || args->min_fraction>1 ) error("Range error: -n %s\n", optarg);
+                if ( *tmp ) error("Could not parse: -m %s\n", optarg);
+                if ( args->min_fraction<0 || args->min_fraction>1 ) error("Range error: -m %s\n", optarg);
                 break;
             case 'f':
                 args->fit_th = strtod(optarg,&tmp);

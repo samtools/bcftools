@@ -439,6 +439,9 @@ Add or remove annotations.
     this can be an unsafe operation and can result in corrupted BCF files. If this
     option is used, make sure to sanity check the result thoroughly.
 
+*-H, --header-line* 'STR'::
+    header line which should be appended to the VCF header, can be given multiple times
+
 *-h, --header-lines* 'file'::
     Lines to append to the VCF header, see also *-c, --columns* and *-a, --annotations*. For example:
 ----
@@ -631,7 +634,7 @@ demand. The original calling model can be invoked with the *-c* option.
     CHROM, FROM, TO, SEX, PLOIDY. The SEX codes are arbitrary and
     correspond to the ones used by *<<samples_file,--samples-file>>*.
     The default ploidy can be given using the starred records (see
-    below), unlisted regions have ploidy 2. The default ploidy definition is
+    below), unlisted regions have ploidy 2. An example ploidy definition is
 ----
     X 1 60000 M 1
     X 2699521 154931043 M 1
@@ -664,10 +667,10 @@ demand. The original calling model can be invoked with the *-c* option.
 *-T, --targets-file* 'FILE'::
     see *<<common_options,Common Options>>*
 
-*--targets-overlap* '0'|'1'|'2'::
+*--threads* 'INT'::
     see *<<common_options,Common Options>>*
 
-*--threads* 'INT'::
+*--verbosity* 'INT'::
     see *<<common_options,Common Options>>*
 
 *-W*['FMT']*, -W*[='FMT']*, --write-index*[='FMT']::
@@ -687,11 +690,11 @@ demand. The original calling model can be invoked with the *-c* option.
     same effect. The *-A* option independently retains other input ALT alleles.
     These options do not add an unobserved allele absent from the input.
 
-*-f, --format-fields* 'list'::
-    comma-separated list of FORMAT fields to output for each sample. Currently
-    GQ and GP fields are supported. For convenience, the fields can be given
-    as lower case letters. Prefixed with "^" indicates a request for tag
-    removal of auxiliary tags useful only for calling.
+*-a, --annotate* 'list'::
+    comma-separated list of optional tags to output. Currently FORMAT/GQ, FORMAT/GP
+    and INFO/PV4 are supported. For convenience, the tags can be given as lower
+    case letters. Use "?" to list the available tags. The option *-f, --format-fields*
+    is a deprecated synonym.
 
 *-F, --prior-freqs* 'AN','AC'::
     take advantage of prior knowledge of population allele frequencies. The
@@ -713,13 +716,16 @@ demand. The original calling model can be invoked with the *-c* option.
     bcftools mpileup [...] -Ou | bcftools annotate -a AFs.tab.gz -h AFs.hdr -c CHROM,POS,REF,ALT,REF_AN,REF_AC -Ou | bcftools call -mv -F REF_AN,REF_AC [...]
 ----
 
-*-G, --group-samples* [TAG:]'FILE'|'-'::
+*-G, --group-samples* 'FILE'|'-'::
     by default, all samples are assumed to come from a single population. This option groups samples
     into populations and apply the HWE assumption within but not across the populations. 'FILE' is a tab-delimited
     text file with sample names in the first column and group names in the second column. If '-' is
     given instead, no HWE assumption is made at all and single-sample calling is performed. (Note that
     in low coverage data this inflates the rate of false positives.) The *-G* option requires the presence of
     per-sample FORMAT/QS or FORMAT/AD tag generated with *bcftools mpileup -a QS* (or *-a AD*).
+
+*--group-samples-tag* 'TAG'::
+    the tag to use with *-G*, by default FORMAT/QS and FORMAT/AD are checked automatically
 
 *-g, --gvcf* 'INT'[,...]::
     output gVCF blocks of homozygous REF calls, with depth (DP) ranges
@@ -731,10 +737,10 @@ demand. The original calling model can be invoked with the *-c* option.
     gVCF blocks.
 
 
-*-i, --insert-missed* 'INT'::
-    output also sites missed by mpileup but present in *-T, --targets-file*.
+*-i, --insert-missed*::
+    output also sites missed by mpileup but present in *-T, --targets-file*. Requires *-C alleles*.
 
-*-M, --keep-masked-ref*::
+*-M, --keep-masked-refs*::
     output sites where REF allele is N
 
 *-V, --skip-variants* 'snps'|'indels'::
@@ -784,10 +790,10 @@ demand. The original calling model can be invoked with the *-c* option.
     see *<<common_options,Common Options>>*
 
 *-X, --chromosome-X*::
-    haploid output for male samples (requires PED file with *-s*)
+    haploid output for male samples (requires PED file with *-S*). Deprecated, use *--ploidy* instead
 
 *-Y, --chromosome-Y*::
-    haploid output for males and skips females (requires PED file with *-s*)
+    haploid output for males and skips females (requires PED file with *-S*). Deprecated, use *--ploidy* instead
 
 
 [[cnv]]
@@ -859,6 +865,9 @@ loss), 0 (complete loss), 3 (single-copy gain).
 *-e, --err-prob* 'float'::
     uniform error probability
 
+*-k, --LRR-dev* 'float'[,'float']::
+    expected LRR deviation in query and control [0.2,0.2]
+
 *-l, --LRR-weight* 'float'::
     relative contribution from LRR. With noisy data, this option can have big effect
     on the number of calls produced. In truly random noise (such as in simulated data),
@@ -870,8 +879,8 @@ loss), 0 (complete loss), 3 (single-copy gain).
 
 *-O, --optimize* 'float'::
     iteratively estimate the fraction of aberrant cells, down to the given fraction.
-    Lowering this value from the default 1.0 to say, 0.3, can help discover more
-    events but also increases noise
+    By default the fraction is not estimated. Setting this value to say, 0.3, can help
+    discover more events but also increases noise
 
 *-P, --same-prob* 'float'::
     the prior probability of the query and the control sample being the same.
@@ -901,6 +910,7 @@ are concatenated without being recompressed, which is very fast..
 
 *-c, --compact-PS*::
     Do not output PS tag at each site, only at the start of a new phase set block.
+    Requires *-l*.
 
 *-d, --rm-dups* 'snps'|'indels'|'both'|'all'|'exact'::
     Output duplicate records of specified type present in multiple files only once.
@@ -917,6 +927,9 @@ are concatenated without being recompressed, which is very fast..
 
 *-f, --file-list* 'FILE'::
     Read file names from 'FILE', one file name per line.
+
+*-G, --drop-genotypes*::
+    drop individual genotype information. Cannot be combined with *--ligate* or *--naive*.
 
 *-l, --ligate*::
     Ligate phased VCFs by matching phase at overlapping haplotypes.
@@ -949,7 +962,7 @@ are concatenated without being recompressed, which is very fast..
     see *<<common_options,Common Options>>*
 
 *-q, --min-PQ* 'INT'::
-    Break phase set if phasing quality is lower than 'INT'
+    Break phase set if phasing quality is lower than 'INT' [30]
 
 *-r, --regions* 'chr'|'chr:pos'|'chr:from-to'|'chr:from-'[,...]::
     see *<<common_options,Common Options>>*. Requires *-a, --allow-overlaps*.
@@ -963,8 +976,8 @@ are concatenated without being recompressed, which is very fast..
 *--threads* 'INT'::
     see *<<common_options,Common Options>>*
 
-*-v, --verbosity* 'INT'::
-    see *<<common_options,Common Options>>*
+*-v, --verbosity* '0'|'1'::
+    set to 0 to suppress progress messages [1]
 
 *-W*['FMT']*, -W*[='FMT']*, --write-index*[='FMT']::
     Automatically index the output file.  'FMT' is optional and can be
@@ -1037,7 +1050,7 @@ Note that the *-H, --haplotype* option requires the *-s, --samples* option, unle
 *--mark-ins* 'uc'|'lc'|'CHAR'::
     highlight inserted sequence in uppercase (uc), lowercase (lc), or a provided character CHAR, leaving the rest of the sequence as is
 
-*--mark-snv* 'uc'|'lc'::
+*--mark-snv* 'uc'|'lc'|'CHAR'::
     highlight substitutions in uppercase (uc), lowercase (lc), or a provided character CHAR, leaving the rest of the sequence as is
 
 *-m, --mask* 'FILE'::
@@ -1055,6 +1068,9 @@ Note that the *-H, --haplotype* option requires the *-s, --samples* option, unle
 *-o, --output* 'FILE'::
     write output to a file
 
+*-p, --prefix* 'STRING'::
+    prefix to add to output sequence names
+
 *--regions-overlap* '0'|'1'|'2'::
     how to treat VCF variants overlapping the target region in the fasta file:
     see *<<common_options,Common Options>>*
@@ -1071,7 +1087,7 @@ Note that the *-H, --haplotype* option requires the *-s, --samples* option, unle
 *Examples:*
 ----
     # Apply variants present in sample "NA001", output IUPAC codes for hets
-    bcftools consensus -i -s NA001 -f in.fa in.vcf.gz > out.fa
+    bcftools consensus -I -s NA001 -f in.fa in.vcf.gz > out.fa
 
     # Create consensus for one region. The fasta header lines are then expected
     # in the form ">chr:from-to". Ignore samples and consider only the REF and ALT columns
@@ -1201,7 +1217,10 @@ Note that the *-H, --haplotype* option requires the *-s, --samples* option, unle
     column containing the chromosome name, see https://www.cog-genomics.org/plink/2.0/formats#gen
 
 *--tag* 'STRING'::
-    tag to take values for .gen file: GT,PL,GL,GP
+    tag to take values for .gen file: GT,PL,GP
+
+*--keep-duplicates*::
+    keep duplicate positions
 
 *--sex* 'FILE'::
     output sex column in the sample file. The FILE format is
@@ -1435,8 +1454,10 @@ output VCF and are ignored for the prediction analysis.
     reference sequence in fasta format (required)
 
 *--force*::
-    run even if some sanity checks fail. Currently the option enables skipping
-    transcripts in malformatted GFFs with incorrect phase
+    run even if some sanity checks fail, equivalent to *--allow* mif,mig,cds-oop,ref-mm
+
+*-G, --greedy* '0'|'1'::
+    also check transcript-level consequences after feature hits [0]
 
 *-g, --gff-annot* 'FILE'::
     GFF3 annotation file (required), such as http://ftp.ensembl.org/pub/current_gff3/homo_sapiens/.
@@ -1527,9 +1548,6 @@ output VCF and are ignored for the prediction analysis.
         's';;
             skip unphased heterozygous GTs
 
-*-q, --quiet*::
-    suppress warning messages
-
 *-r, --regions* 'chr'|'chr:pos'|'chr:from-to'|'chr:from-'[,...]::
     see *<<common_options,Common Options>>*
 
@@ -1555,6 +1573,9 @@ output VCF and are ignored for the prediction analysis.
     see *<<common_options,Common Options>>*
 
 *--targets-overlap* '0'|'1'|'2'::
+    see *<<common_options,Common Options>>*
+
+*--threads* 'INT'::
     see *<<common_options,Common Options>>*
 
 *--unify-chr-names* '0'|'LIST'::
@@ -1761,10 +1782,11 @@ Note that the interpretation of the discordance score depends on the options pro
 *-u*) and on the available annotations (FORMAT/PL vs FORMAT/GT).
 The discordance score can be interpreted as the number of mismatching genotypes only if GT-vs-GT matching is performed.
 
-*--distinctive-sites* 'NUM[,MEM[,DIR]]'::
+*--distinctive-sites* 'NUM[,MEM[,TMP]]'::
     Find sites that can distinguish between at least NUM sample pairs. If the number is smaller or equal to 1,
     it is interpreted as the fraction of pairs.  The optional MEM string sets the maximum memory used for
-    in-memory sorting and DIR is the temporary directory for external sorting. This option requires also
+    in-memory sorting and TMP is a prefix of temporary files used by external sorting [/tmp/bcftools-gtcheckXXXXXX].
+    The option implies *-E 0*. This option requires also
     *--pairs* to be given.
 
 *--dry-run*::
@@ -1839,11 +1861,11 @@ The discordance score can be interpreted as the number of mismatching genotypes 
 *--regions-overlap* '0'|'1'|'2'::
     see *<<common_options,Common Options>>*
 
-*-s, --samples* ['qry'|'gt']:'LIST':
+*-s, --samples* ['qry'|'gt']:'LIST'::
     List of query samples or *-g* samples. If neither *-s* nor *-S* are given, all possible sample
     pair combinations are compared
 
-*-S, --samples-file* ['qry'|'gt']:'FILE'
+*-S, --samples-file* ['qry'|'gt']:'FILE'::
     File with the query or *-g* samples to compare.  If neither *-s* nor *-S* are given, all possible sample
     pair combinations are compared
 
@@ -1923,7 +1945,7 @@ in the input file: it may add a `##FILTER=<ID=PASS>` header if not already
 present, but it never adds version or command line information itself.
 
 ==== Options:
-*-h, --header* 'INT'::
+*-h, --headers* 'INT'::
     Display only the first 'INT' header lines.
     By default, all header lines are displayed.
 
@@ -2019,12 +2041,15 @@ in the other files.
     include only sites for which 'EXPRESSION' is true. See discussion
     of *-e, --exclude* above.
 
-*-f, --file-list* 'FILE'::
+*-l, --file-list* 'FILE'::
     Read file names from 'FILE', one file name per line.
 
 *-n, --nfiles* \[+-=]'INT'|~'BITMAP'::
     output positions present in this many (=), this many or more (+), this
     many or fewer (-), or the exact same (~) files
+
+*--no-version*::
+    see *<<common_options,Common Options>>*
 
 *-o, --output* 'FILE'::
     see *<<common_options,Common Options>>*.  When several files are being
@@ -2052,6 +2077,9 @@ in the other files.
     see *<<common_options,Common Options>>*
 
 *--targets-overlap* '0'|'1'|'2'::
+    see *<<common_options,Common Options>>*
+
+*--threads* 'INT'::
     see *<<common_options,Common Options>>*
 
 *-v, --verbosity* 'INT'::
@@ -2145,13 +2173,14 @@ For "vertical" merge take a look at *<<concat,bcftools concat>>* or *<<norm,bcft
     file 'FILE' is not given and the dash ('-') is given, unknown reference
     bases generated at gVCF block splits will be substituted with N's.
     The *--gvcf* option uses the following default INFO rules:
-    *-i QS:sum,MinDP:min,I16:sum,IDV:max,IMF:max* and the following missing
+    *-i QS:sum,MinDP:min,MIN_DP:min,I16:sum,IDV:max,IMF:max* and the following missing
     rules: *-M PL:max,AD:0*.
 
 *-i, --info-rules* '-'|'TAG:METHOD'[,...]::
     Rules for merging INFO fields (scalars or vectors) or '-' to disable the
     default rules. 'METHOD' is one of 'sum', 'avg', 'min', 'max', 'join'.
-    Default is 'DP:sum,DP4:sum' if these fields exist in the input files.
+    Default is 'DP:sum,DP4:sum' if these fields exist in the input files,
+    with sites-only input also 'AN:sum,AC:sum'.
     Fields with no specified rule will take the value from the first input file.
     The merged QUAL value is currently set to the maximum. This behaviour is
     not user controllable at the moment.
@@ -2170,7 +2199,7 @@ For "vertical" merge take a look at *<<concat,bcftools concat>>* or *<<norm,bcft
     maximum number of alternate alleles that can be included in the PL tag. The default value
     is 0 which disables the feature and outputs values for all alternate alleles.
 
-*-m, --merge* 'snps'|'indels'|'both'|'snp-ins-del'|'all'|'none'|'id'[,'*']::
+*-m, --merge* 'snps'|'indels'|'both'|'snp-ins-del'|'all'|'exact'|'none'|'id'[,'*']::
     The option controls what types of multiallelic records can be created. If single asterisk
     '\*' is appended, the unobserved allele '<*>' or '<NON_REF>' will be removed at variant sites;
     if two asterisks '**' are appended, the unobserved allele will be removed all sites.
@@ -2272,7 +2301,7 @@ multiple regions and many alignment files are processed.
 *-B, --no-BAQ*::
     Disable probabilistic realignment for the computation of base alignment
     quality (BAQ). BAQ is the Phred-scaled probability of a read base being
-    misaligned. Applying this option greatly helps to reduce false SNPs caused
+    misaligned. Applying BAQ greatly helps to reduce false SNPs caused
     by misalignments.
 
 *-C, --adjust-MQ* 'INT'::
@@ -2402,17 +2431,20 @@ those scenarios.
     May be used to turn off --indels-cns mode when using one of the
     newer profiles that has this enabled by default.
 
-*-q, -min-MQ* 'INT'::
+*-q, --min-MQ* 'INT'::
     Minimum mapping quality for an alignment to be used [0]
 
 *-Q, --min-BQ* 'INT'::
-    Minimum base quality for a base to be considered [13]
+    Minimum base quality for a base to be considered [1]
 
 *--max-BQ* 'INT'::
     Caps the base quality to a maximum value [60].  This can be
     particularly useful on technologies that produce overly optimistic
     high qualities, leading to too many false positives or incorrect
     genotype assignments.
+
+*--delta-BQ* 'INT'::
+    Use neighbour quality + 'INT' if it is less than the base quality [30]
 
 *-r, --regions* 'CHR'|'CHR:POS'|'CHR:FROM-TO'|'CHR:FROM-'[,...]::
     Only generate mpileup output in given regions. Requires the alignment files
@@ -2472,27 +2504,45 @@ those scenarios.
 ==== Output options
 
 *-a, --annotate* 'LIST'::
-    Comma-separated list of FORMAT and INFO tags to output. (case-insensitive,
+    Comma-separated list of FORMAT and INFO tags to output (case-insensitive,
     the "FORMAT/" prefix is optional, and use "?" to list available annotations
-    on the command line) [null]:
+    on the command line). Annotations added by default are prefixed with "*"
+    in the list below, to suppress their output, prefix the tag with "-",
+    e.g. "-a -FORMAT/AD":
 ----
-FORMAT/AD   .. Allelic depth (Number=R,Type=Integer)
-FORMAT/ADF  .. Allelic depths on the forward strand (Number=R,Type=Integer)
-FORMAT/ADR  .. Allelic depths on the reverse strand (Number=R,Type=Integer)
-FORMAT/DP   .. Number of high-quality bases (Number=1,Type=Integer)
-FORMAT/SP   .. Phred-scaled strand bias P-value (Number=1,Type=Integer)
-FORMAT/SCR  .. Number of soft-clipped reads (Number=1,Type=Integer)
+* FORMAT/AD   .. Allelic depth (Number=R,Type=Integer)
+  FORMAT/ADF  .. Allelic depths on the forward strand (Number=R,Type=Integer)
+  FORMAT/ADR  .. Allelic depths on the reverse strand (Number=R,Type=Integer)
+  FORMAT/DP   .. Number of high-quality bases (Number=1,Type=Integer)
+  FORMAT/NMBZ .. Mann-Whitney U-z test of Number of Mismatches within supporting reads (Number=1,Type=Float)
+  FORMAT/QM   .. Allele phred-score quality mean for use with +trio-dnm (Number=R,Type=Integer)
+  FORMAT/QS   .. Allele phred-score quality sum for use with `call -mG` and +trio-dnm (Number=R,Type=Integer)
+  FORMAT/SP   .. Phred-scaled strand bias P-value (Number=1,Type=Integer)
+  FORMAT/SCR  .. Number of soft-clipped reads (Number=1,Type=Integer)
 
-INFO/AD     .. Total allelic depth (Number=R,Type=Integer)
-INFO/ADF    .. Total allelic depths on the forward strand (Number=R,Type=Integer)
-INFO/ADR    .. Total allelic depths on the reverse strand (Number=R,Type=Integer)
-INFO/SCR    .. Number of soft-clipped reads (Number=1,Type=Integer)
+  INFO/AD     .. Total allelic depth (Number=R,Type=Integer)
+  INFO/ADF    .. Total allelic depths on the forward strand (Number=R,Type=Integer)
+  INFO/ADR    .. Total allelic depths on the reverse strand (Number=R,Type=Integer)
+* INFO/BQBZ   .. Mann-Whitney U test of Base Quality Bias (Number=1,Type=Float)
+  INFO/FS     .. Fisher's exact test P-value to detect strand bias (Number=1,Type=Float)
+* INFO/IDV    .. Maximum number of raw reads supporting an indel (Number=1,Type=Integer)
+* INFO/IMF    .. Maximum fraction of raw reads supporting an indel (Number=1,Type=Float)
+* INFO/MQ0F   .. Fraction of reads with zero mapping quality (Number=1,Type=Float)
+* INFO/MQBZ   .. Mann-Whitney U test of Mapping Quality Bias (Number=1,Type=Float)
+* INFO/MQSBZ  .. Mann-Whitney U-z test of Mapping Quality vs Strand Bias (Number=1,Type=Float)
+  INFO/NM     .. Approximate average number of mismatches in ref and alt reads, experimental (Number=2,Type=Float)
+  INFO/NMBZ   .. Mann-Whitney U-z test of Number of Mismatches within supporting reads (Number=1,Type=Float)
+* INFO/RPBZ   .. Mann-Whitney U test of Read Position Bias (Number=1,Type=Float)
+* INFO/SCBZ   .. Mann-Whitney U-z test of Soft-Clip Length Bias (Number=1,Type=Float)
+  INFO/SCR    .. Number of soft-clipped reads (Number=1,Type=Integer)
+* INFO/SGB    .. Segregation based metric, http://samtools.github.io/bcftools/rd-SegBias.pdf (Number=1,Type=Float)
+* INFO/VDB    .. Variant Distance Bias for filtering splice-site artefacts in RNA-seq data (Number=1,Type=Float)
 
-FORMAT/DV   .. Deprecated in favor of FORMAT/AD; Number of high-quality non-reference bases, (Number=1,Type=Integer)
-FORMAT/DP4  .. Deprecated in favor of FORMAT/ADF and FORMAT/ADR; Number of high-quality ref-forward, ref-reverse,
-               alt-forward and alt-reverse bases (Number=4,Type=Integer)
-FORMAT/DPR  .. Deprecated in favor of FORMAT/AD; Number of high-quality bases for each observed allele (Number=R,Type=Integer)
-INFO/DPR    .. Deprecated in favor of INFO/AD; Number of high-quality bases for each observed allele (Number=R,Type=Integer)
+  FORMAT/DV   .. Deprecated in favor of FORMAT/AD; Number of high-quality non-reference bases, (Number=1,Type=Integer)
+  FORMAT/DP4  .. Deprecated in favor of FORMAT/ADF and FORMAT/ADR; Number of high-quality ref-forward, ref-reverse,
+                 alt-forward and alt-reverse bases (Number=4,Type=Integer)
+  FORMAT/DPR  .. Deprecated in favor of FORMAT/AD; Number of high-quality bases for each observed allele (Number=R,Type=Integer)
+  INFO/DPR    .. Deprecated in favor of INFO/AD; Number of high-quality bases for each observed allele (Number=R,Type=Integer)
 ----
 
 *-g, --gvcf* 'INT'[,...]::
@@ -2529,20 +2579,6 @@ INFO/DPR    .. Deprecated in favor of INFO/AD; Number of high-quality bases for 
 *--threads* 'INT'::
     see *<<common_options,Common Options>>*
 
-*-U, --mwu-u*::
-    The the previous Mann-Whitney U test score from version 1.12 and
-    earlier.  This is a probability score, but importantly it folds
-    probabilities above or below the desired score into the same P.
-    The new Mann-Whitney U test score is a "Z score", expressing the
-    score as the number of standard deviations away from the mean (with
-    zero being matching the mean).  It keeps both positive and
-    negative values.  This can be important for some tests where
-    errors are asymmetric.
-
-    This option changes the INFO field names produced back to the ones
-    used by the earlier Bcftools releases.  For excample BQBZ becomes
-    BQB.
-
 *-v, --verbosity* 'INT'::
     see *<<common_options,Common Options>>*
 
@@ -2561,11 +2597,10 @@ INFO/DPR    .. Deprecated in favor of INFO/AD; Number of high-quality bases for 
     point to the most recent set of parameters for that instrument type.
     The current values are:
 
-        1.12            -Q13 -h100 -m1
+        1.12            -D -Q13 -h100 -m1 -F0.002
 
         bgi
-        bgi-1.20        --indels-cns -B --indel-size 80 -F0.1 --indel-bias 0.9
-                        --seqq-offset 120
+        bgi-1.20        --indels-cns --indel-size 80 -F0.1 --seqq-offset 120
 
         illumina-1.18   [ default values ]
 
@@ -2577,9 +2612,9 @@ INFO/DPR    .. Deprecated in favor of INFO/AD; Number of high-quality bases for 
         ont-sup
         ont-sup-1.20    --indels-cns -B -Q1 --max-BQ 35 --delta-BQ 99 -F0.2
                         -o15 -e1 -h110 --del-bias 0.4 --indel-bias 0.7
-                        --poly-mqual --seqq-offset 130 --indel-size 80
+                        --poly-mqual --seqq-offset 130 --indel-size 80 -M9999999
 
-        pacbio-ccs-1.18 -D -Q5 --max-BQ 50 -F0.1 -o25 -e1 -M99999
+        pacbio-ccs-1.18 -Q5 --max-BQ 50 -F0.1 -o25 -e1 --delta-BQ 10 -M99999
 
         pacbio-ccs
         pacbio-ccs-1.20  --indels-cns -B -Q5 --max-BQ 50 -F0.1 -o25 -e1 -h300
@@ -2606,7 +2641,7 @@ INFO/DPR    .. Deprecated in favor of INFO/AD; Number of high-quality bases for 
     leads to longer indels [20]
 
 *-F, --gap-frac* 'FLOAT'::
-    Minimum fraction of gapped reads [0.002]
+    Minimum fraction of gapped reads [0.05]
 
 *-h, --tandem-qual* 'INT'::
     Coefficient for modeling homopolymer errors. Given an 'l'-long homopolymer
@@ -2631,10 +2666,9 @@ INFO/DPR    .. Deprecated in favor of INFO/AD; Number of high-quality bases for 
     over precision may work better with a higher value such as 2.0.
 
 *--del-bias* 'FLOAT'::
-    Skews the likelihood of deletions over insertions.  Defaults to an
-    even distribution value of 1.0.  Lower values imply a higher rate
-    of false positive deletions (meaning candidate deletions are less
-    likely to be real).
+    Skews the likelihood of deletions over insertions.  The default
+    value of 0 gives an even distribution, positive values favour
+    deletions and negative values favour insertions [0]
 
 *--indel-size* 'INT'::
     Indel window size to use when assessing the quality of candidate indels.
@@ -2652,6 +2686,13 @@ INFO/DPR    .. Deprecated in favor of INFO/AD; Number of high-quality bases for 
     chemistry where runs of bases of identical type are incorporated
     together.
 
+*--no-poly-mqual*::
+    Disable *--poly-mqual*, to use after a *-X* profile
+
+*--score-vs-ref* 'FLOAT'::
+    Ratio of indel score computed against the reference (1) or against the
+    second best allele (0) [0]
+
 *-I, --skip-indels*::
     Do not perform INDEL calling
 
@@ -2659,7 +2700,7 @@ INFO/DPR    .. Deprecated in favor of INFO/AD; Number of high-quality bases for 
     Skip INDEL calling if the average per-sample depth is above 'INT' [250]
 
 *-m, --min-ireads* 'INT'::
-    Minimum number gapped reads for indel candidates 'INT' [1]
+    Minimum number gapped reads for indel candidates 'INT' [2]
 
 *-M, --max-read-len* 'INT'::
     The maximum read length permitted by the BAQ algorithm [500].
@@ -2732,7 +2773,7 @@ the *<<fasta_ref,--fasta-ref>>* option is supplied.
 *--atom-overlaps* '.'|'*'::
     Alleles missing because of an overlapping variant can be set either
     to missing (.) or to the star alele (*), as recommended by
-    the VCF specification. IMPORTANT: Note that asterisk is expanded
+    the VCF specification [*]. IMPORTANT: Note that asterisk is expanded
     by shell and must be put in quotes or escaped by a backslash:
 ----
     # Before atomization:
@@ -2753,9 +2794,11 @@ the *<<fasta_ref,--fasta-ref>>* option is supplied.
 
 ----
 
-*-c, --check-ref* 'e'|'w'|'x'|'s'::
+*-c, --check-ref* 'e'|'w'|'x'|'s'|'c'|'C'::
     what to do when incorrect or missing REF allele is encountered:
     exit ('e'), warn ('w'), exclude ('x'), or set/fix ('s') bad sites.
+    The letter case can be changed by 'c', match REF case to FASTA (ALT follows
+    the anchor case), or 'C', uppercase REF and ALT sequence. The default is 'e'.
     The 'w' option can be combined with 'x' and 's'. Note that 's'
     can swap alleles and will update genotypes (GT) and AC counts,
     but will not attempt to fix PL or other fields. Also note, and this
@@ -2810,11 +2853,11 @@ the *<<fasta_ref,--fasta-ref>>* option is supplied.
     {nbsp} +
     {nbsp} +
     Note that multiallelic sites with both SNPs and indels will be split into
-    biallelic sites with both *-m -snps* and *-m -indels*.
+    biallelic sites with both *-m -snps* and *-m -indels*. [both]
 
 *--multi-overlaps* '0'|'.'::
     use the reference ('0') or missing ('.') allele for overlapping alleles after
-    splitting multiallelic sites
+    splitting multiallelic sites [0]
 
 *-N, --no-realign* ['NUM'][[do_not_normalize]]::
     do not realign indels and symbolic alleles (normally performed
@@ -2880,7 +2923,7 @@ the *<<fasta_ref,--fasta-ref>>* option is supplied.
 
 *-w, --site-win* 'INT'::
     maximum distance between two records to consider when locally
-    sorting variants which changed position during the realignment
+    sorting variants which changed position during the realignment [1000]
 
 *-W*['FMT']*, -W*[='FMT']*, --write-index*[='FMT']::
     Automatically index the output file.  'FMT' is optional and can be
@@ -2978,9 +3021,6 @@ By default, appropriate system directories are searched for installed plugins.
 *af-dist*::
     collect AF deviation stats and GT probability distribution given AF and assuming HWE
 
-*vrfs*::
-    assess site noisiness (variant read frequency score) from a large number of unaffected parental samples
-
 *allele-length*::
     count the frequency of the length of REF, ALT and REF+ALT
 
@@ -3020,11 +3060,13 @@ By default, appropriate system directories are searched for installed plugins.
     - INFO/AC_Hemi    Number:A  Type:Integer  ..  Allele counts in hemizygous genotypes
     - INFO/AF         Number:A  Type:Float    ..  Allele frequency
     - INFO/AN         Number:1  Type:Integer  ..  Total number of alleles in called genotypes
+    - INFO/CpG        Number:1  Type:String   ..  CpG change relative to REF considering all ALTs, requires --fasta-ref
+    - INFO/CTX        Number:1  Type:String   ..  Reference context centered at POS, requires --fasta-ref, see also --ctx-len
     - INFO/ExcHet     Number:A  Type:Float    ..  Test excess heterozygosity; 1=good, 0=bad
     - INFO/END        Number:1  Type:Integer  ..  End position of the variant
     - INFO/F_MISSING  Number:1  Type:Float    ..  Fraction of missing genotypes
     - INFO/HWE        Number:A  Type:Float    ..  HWE test (PMID:15789306); 1=good, 0=bad
-    - INFO/MAF        Number:A  Type:Float    ..  Minor Allele frequency
+    - INFO/MAF        Number:1  Type:Float    ..  Frequency of the second most common allele
     - INFO/NS         Number:1  Type:Integer  ..  Number of samples with data
     - INFO/TYPE       Number:.  Type:String   ..  The record type (REF,SNP,MNP,INDEL,etc)
     - FORMAT/VAF      Number:A  Type:Float    ..  The fraction of reads with the alternate allele, requires FORMAT/AD or ADF+ADR
@@ -3062,9 +3104,6 @@ By default, appropriate system directories are searched for installed plugins.
 
 *isecGT*::
     compare two files and set non-identical genotypes to missing
-
-*mendelian*::
-    count Mendelian consistent / inconsistent genotypes (deprecated, use +mendelian2 instead)
 
 *mendelian2*::
     count Mendelian consistent / inconsistent genotypes.
@@ -3342,17 +3381,19 @@ Extracts fields from VCF or BCF files and outputs them in user-defined format.
     %FUNCTION       Functions supported by the -i/-e filtering expressions (e.g. "[ %sSUM(FMT/AD)] %SUM(FMT/AD) %SUM(INFO/AD)")
     %INFO           Prints the whole INFO column
     %INFO/TAG       Any tag in the INFO column
+    %IS_TS          1 if the variant is a transition, 0 otherwise
     %IUPACGT        Genotype translated to IUPAC ambiguity codes (e.g. M instead of C/A)
     %LINE           Prints the whole line
     %MASK           Indicates presence of the site in other files (with multiple files)
     %N_PASS(expr)   Number of samples that pass the filtering expression (see *<<expressions,EXPRESSIONS>>*)
     %POS0           POS in 0-based coordinates
     %PBINOM(TAG)    Calculate phred-scaled binomial probability, the allele index is determined from GT
+    %RSX            rsID in hexadecimal encoding (the ID must be of the form rsNUMBER)
     %SAMPLE         Sample name
     %TAG{INT}       Curly brackets to print a subfield (e.g. INFO/TAG{1}, the indexes are 0-based)
     %TBCSQ          Translated FORMAT/BCSQ. See the csq command above for explanation and examples.
     %TGT            Translated genotype (e.g. C/A)
-    %TYPE           Variant type (REF, SNP, MNP, INDEL, BND, OTHER)
+    %TYPE           Variant type (REF, SNP, MNP, INDEL, BND, OTHER, OVERLAP)
     %VKX            VariantKey, biallelic hexadecimal encoding of CHROM,POS,REF,ALT (https://github.com/tecnickcom/variantkey)
     []              Format fields must be enclosed in brackets to loop over all samples
     \n              new line
@@ -3528,6 +3569,9 @@ Transition probabilities:
     same genotype likelihood settings as *-G*, but only for ALT=. records.
     Overridden by *-G*.
 
+*-i, --ignore-homref*::
+    skip hom-ref genotypes (0/0)
+
 *-I, --skip-indels*::
     skip indels as their genotypes are usually enriched for errors
 
@@ -3597,6 +3641,9 @@ Transition probabilities:
 *--targets-overlap* '0'|'1'|'2'::
     see *<<common_options,Common Options>>*
 
+*--threads* 'INT'::
+    see *<<common_options,Common Options>>*
+
 *-v, --verbosity* 'INT'::
     see *<<common_options,Common Options>>*
 
@@ -3604,10 +3651,10 @@ Transition probabilities:
 ==== HMM Options:
 
 *-a, --hw-to-az* 'FLOAT'::
-    P(AZ|HW) transition probability from AZ (autozygous) to HW (Hardy-Weinberg) state
+    P(AZ|HW) transition probability from HW (Hardy-Weinberg) to AZ (autozygous) state
 
 *-H, --az-to-hw* 'FLOAT'::
-    P(HW|AZ) transition probability from HW to AZ state
+    P(HW|AZ) transition probability from AZ to HW state
 
 *-V, --viterbi-training* 'FLOAT'::
     estimate HMM parameters using Baum-Welch algorithm, using the convergence threshold
@@ -3675,9 +3722,6 @@ and correlation are also printed. Per-site discordance (PSD) is also printed in 
 *-d, --depth* 'INT','INT','INT'::
     ranges of depth distribution: min, max, and size of the bin
 
-*--debug*::
-    produce verbose per-site and per-sample output
-
 *-e, --exclude* 'EXPRESSION'::
     exclude sites for which 'EXPRESSION' is true. For valid expressions see
     *<<expressions,EXPRESSIONS>>*.
@@ -3728,11 +3772,15 @@ and correlation are also printed. Per-site discordance (PSD) is also printed in 
 *--targets-overlap* '0'|'1'|'2'::
     see *<<common_options,Common Options>>*
 
+*--threads* 'INT'::
+    see *<<common_options,Common Options>>*
+
 *-u, --user-tstv* '<TAG[:min:max:n]>'::
     collect Ts/Tv stats for any tag using the given binning [0:1:100]
 
 *-v, --verbosity* 'INT'::
-    see *<<common_options,Common Options>>*
+    see *<<common_options,Common Options>>*. Any non-zero value also enables
+    the per-site discordance (PSD) output
 
 
 [[view]]
@@ -3765,7 +3813,7 @@ Convert between VCF and BCF. Former *bcftools subset*.
 *-O, --output-type* 'b'|'u'|'z'|'v'[0-9]::
     see *<<common_options,Common Options>>*
 
-*-o, --output* 'FILE':
+*-o, --output* 'FILE'::
     output file name. If not present, the default is to print to standard output (stdout).
 
 *--progress*[='INT']::

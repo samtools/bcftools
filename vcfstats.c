@@ -1915,7 +1915,7 @@ static void usage(void)
     fprintf(stderr, "    -u, --user-tstv TAG[:min:max:n]  Collect Ts/Tv stats for any tag using the given binning [0:1:100]\n");
     fprintf(stderr, "                                       A subfield can be selected as e.g. 'PV4[0]', here the first value of the PV4 tag\n");
     fprintf(stderr, "        --threads INT                Use multithreading with <int> worker threads [0]\n");
-    fprintf(stderr, "    -v, --verbosity INT              Verbosity level\n");
+    fprintf(stderr, "    -v, --verbosity INT              Verbosity level, non-zero also prints per-site discordance (PSD)\n");
     fprintf(stderr, "\n");
     exit(1);
 }
@@ -2033,7 +2033,7 @@ int main_vcfstats(int argc, char *argv[])
     if ( argc-optind>1 )
     {
         args->files->require_index = 1;
-        if ( args->split_by_id ) error("Only one file can be given with -i.\n");
+        if ( args->split_by_id ) error("Only one file can be given with -I.\n");
     }
     if ( !args->samples_list ) args->files->max_unpack = BCF_UN_INFO;
     else args->files->max_unpack = BCF_UN_FMT;

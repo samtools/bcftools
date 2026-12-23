@@ -678,6 +678,7 @@ static void usage(args_t *args)
     fprintf(stderr, "    -o, --output FILE          Write output to a file [standard output]\n");
     fprintf(stderr, "    -n, --samples-list LIST    New sample names given as a comma-separated list\n");
     fprintf(stderr, "    -N, --samples-file FILE    New sample names in a file, see the man page for details\n");
+    fprintf(stderr, "    -s, --samples FILE         Synonym of -N\n");
     fprintf(stderr, "    -T, --temp-prefix PATH     Ignored; was template for temporary file name\n");
     fprintf(stderr, "        --threads INT          Use multithreading with INT worker threads (BCF only) [0]\n");
     fprintf(stderr, "    -v, --verbosity INT        Verbosity level\n");

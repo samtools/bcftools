@@ -2802,7 +2802,7 @@ static void usage(void)
     fprintf(stderr, "                                     Letter-case handling; if unspecified, retain existing case\n");
     fprintf(stderr, "                                       c .. match REF case to FASTA; ALT follows anchor case\n");
     fprintf(stderr, "                                       C .. uppercase REF and ALT sequence\n");
-    fprintf(stderr, "    -D, --remove-duplicates         Remove duplicate lines of the same type.\n");
+    fprintf(stderr, "    -D, --remove-duplicates         Alias for -d exact, deprecated\n");
     fprintf(stderr, "    -d, --rm-dup TYPE               Remove duplicate snps|indels|both|all|exact\n");
     fprintf(stderr, "    -e, --exclude EXPR              Do not normalize records for which the expression is true (see man page for details)\n");
     fprintf(stderr, "    -f, --fasta-ref FILE            Reference sequence\n");
@@ -2823,7 +2823,7 @@ static void usage(void)
     fprintf(stderr, "    -R, --regions-file FILE         Restrict to regions listed in a file\n");
     fprintf(stderr, "        --regions-overlap 0|1|2     Include if POS in the region (0), record overlaps (1), variant overlaps (2) [1]\n");
     fprintf(stderr, "    -s, --strict-filter             When merging (-m+), merged site is PASS only if all sites being merged PASS\n");
-    fprintf(stderr, "    -S, --sort METHOD               Sort order: chr_pos,lex [chr_pos]\n");
+    fprintf(stderr, "    -S, --sort METHOD               Sort order: pos,lex [pos]\n");
     fprintf(stderr, "    -t, --targets REGION            Similar to -r but streams rather than index-jumps\n");
     fprintf(stderr, "    -T, --targets-file FILE         Similar to -R but streams rather than index-jumps\n");
     fprintf(stderr, "        --targets-overlap 0|1|2     Include if POS in the region (0), record overlaps (1), variant overlaps (2) [0]\n");

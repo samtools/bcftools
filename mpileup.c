@@ -1171,6 +1171,7 @@ void parse_format_flag(uint32_t *flag, const char *str)
         SET_INFO_FLAG("IMF", B2B_INFO_IMF, "");
         SET_INFO_FLAG("MQ0F", B2B_INFO_MQ0F, "");
         SET_INFO_FLAG("MQBZ", B2B_INFO_MQBZ, "");
+        SET_INFO_FLAG("MQSBZ", B2B_INFO_MQSBZ, "");
         SET_INFO_FLAG("NM", B2B_INFO_NM, "");
         SET_INFO_FLAG("NMBZ", B2B_INFO_NMBZ, "");
         SET_INFO_FLAG("RPBZ", B2B_INFO_RPBZ, "");
@@ -1281,7 +1282,7 @@ static void print_usage(FILE *fp, const mplp_conf_t *mplp)
         "      --seed INT          Random number seed used for sampling deep regions [0]\n"
         "\n"
         "Output options:\n"
-        "  -a, --annotate LIST     Optional tags to output; '\\?' to list available tags []\n"
+        "  -a, --annotate LIST     Optional tags to output; '\\?' to list available and default tags\n"
         "  -g, --gvcf INT[,...]    Group non-variant sites into gVCF blocks according\n"
         "                          To minimum per-sample DP\n"
         "      --no-version        Do not append version and command line to the header\n"
@@ -1325,9 +1326,10 @@ static void print_usage(FILE *fp, const mplp_conf_t *mplp)
     fprintf(fp,
         "      --indels-2.0        New EXPERIMENTAL indel calling model (diploid reference consensus)\n"
         "      --indels-cns        New EXPERIMENTAL indel calling model with edlib\n"
-        "      --seqq-offset       Indel-cns tuning for indel seq-qual scores [120]\n"
+        "      --seqq-offset INT   Indel-cns tuning for indel seq-qual scores [120]\n"
         "      --no-indels-cns     Disable CNS mode, to use after a -X profile\n"
-        "      --poly-mqual        (Edlib mode) Use minimum quality within homopolymers\n");
+        "      --poly-mqual        (Edlib mode) Use minimum quality within homopolymers\n"
+        "      --no-poly-mqual     Disable --poly-mqual, to use after a -X profile\n");
     fprintf(fp,"\n");
     fprintf(fp,
             "Notes: Assuming diploid individuals.\n\n"
@@ -1346,22 +1348,22 @@ static void print_profiles(void) {
     printf(
 "Configuration profiles activated with -X, --config:\n\n"
 "1.12\n"
-"    -Q13 -h100 -m1 -F0.002\n\n"
+"    -D -Q13 -h100 -m1 -F0.002\n\n"
 "bgi, bgi-1.20\n"
-"    --indels-cns -B --indel-size 80 -F0.1 --indel-bias 0.9 --seqq-offset 120\n\n"
+"    --indels-cns --indel-size 80 -F0.1 --seqq-offset 120\n\n"
 "illumina-1.18\n"
 "    --indel-size 110\n\n"
 "illumina\n"
 "illumina-1.20\n"
-"    --indels-cns --indel-size 110\n\n"
+"    --indels-cns --seqq-offset 125\n\n"
 "ont\n"
 "    -B -Q5 --max-BQ 30 -I\n\n"
 "ont-sup, ont-sup-1.20\n"
 "    --indels-cns -B -Q1 --max-BQ 35 -F0.2 -o15 -e1 -h110 --delta-BQ 99\\\n"
 "    --del-bias 0.4 --indel-bias 0.7 --poly-mqual --seqq-offset 130\\\n"
-"    --indel-size 80\n\n"
+"    --indel-size 80 -M9999999\n\n"
 "pacbio-ccs-1.18\n"
-"    -D -Q5 --max-BQ 50 -F0.1 -o25 -e1 --delta-BQ 10 \\\n"
+"    -Q5 --max-BQ 50 -F0.1 -o25 -e1 --delta-BQ 10 \\\n"
 "    -M99999 --indel-size 110\n\n"
 "pacbio-ccs, pacbio-ccs-1.20\n"
 "    --indels-cns -B -Q5 --max-BQ 50 -F0.1 -o25 -e1 -h300 --delta-BQ 10 \\\n"
@@ -1490,7 +1492,7 @@ int main_mpileup(int argc, char *argv[])
         {"verbosity",required_argument,NULL,'v'},
         {NULL, 0, NULL, 0}
     };
-    while ((c = getopt_long(argc, argv, "Ag:f:r:R:q:Q:C:BDd:L:b:P:po:e:h:Im:F:EG:6O:xa:s:S:t:T:M:X:UW::v:",lopts,NULL)) >= 0) {
+    while ((c = getopt_long(argc, argv, "Ag:f:r:R:q:Q:C:BDd:L:b:P:po:e:h:Im:F:EG:6O:xa:s:S:t:T:M:X:W::v:",lopts,NULL)) >= 0) {
         switch (c) {
         case 'v':
             if ( apply_verbosity(optarg) < 0 ) error("Could not parse argument: --verbosity %s\n", optarg);
