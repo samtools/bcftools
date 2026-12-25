@@ -393,8 +393,8 @@ static void init_data(args_t *args)
     if ( args->gt_err )
     {
         args->pdiff = (double*) calloc(args->npairs,sizeof(*args->pdiff));      // log probability of pair samples being the same
-        args->qry_prob = (double*) malloc(3*args->nqry_smpl*sizeof(*args->qry_prob));
-        args->gt_prob  = args->cross_check ? args->qry_prob : (double*) malloc(3*args->ngt_smpl*sizeof(*args->gt_prob));
+        args->qry_prob = (double*) calloc(3*args->nqry_smpl,sizeof(*args->qry_prob));
+        args->gt_prob  = args->cross_check ? args->qry_prob : (double*) calloc(3*args->ngt_smpl,sizeof(*args->gt_prob));
 
         // Convert genotypes to genotype likelihoods given by -E, the probability of reading one allele incorrectly. In this
         // simple model we have:
@@ -576,9 +576,45 @@ static int set_data(args_t *args, bcf_hdr_t *hdr, bcf1_t *rec, int32_t **arr, in
     }
     return -1;  // should never reach
 }
+// The functions below compare one query sample, which must not be missing, with n genotyped samples. They are
+// called for every pair of samples at every site and therefore avoid branching on the genotypes, which is hard
+// to predict. Missing genotypes (gt_dsg=0) leave the counters unchanged.
+static void count_diffs(int n, uint8_t qry_dsg, const uint8_t *gt_dsg, uint32_t *restrict ndiff, uint32_t *restrict ncnt)
+{
+    int i;
+    for (i=0; i<n; i++)
+    {
+        ndiff[i] += gt_dsg[i] && !(qry_dsg & gt_dsg[i]);
+        ncnt[i]  += gt_dsg[i]!=0;
+    }
+}
+static void add_pdiff(int n, const double *qry_prob, const uint8_t *gt_dsg, const double *gt_prob, double *restrict pdiff, uint32_t *restrict ncnt)
+{
+    int i;
+    double qry0 = qry_prob[0], qry1 = qry_prob[1], qry2 = qry_prob[2];
+    for (i=0; i<n; i++)
+    {
+        double min = qry0 + gt_prob[i*3], prob1 = qry1 + gt_prob[i*3+1], prob2 = qry2 + gt_prob[i*3+2];
+        if ( min > prob1 ) min = prob1;
+        if ( min > prob2 ) min = prob2;
+        pdiff[i] += gt_dsg[i] ? min : 0;    // ignore gt_prob when missing
+        ncnt[i]  += gt_dsg[i]!=0;
+    }
+}
+static void add_hwe_prob(int n, uint8_t qry_dsg, const uint8_t *gt_dsg, const double *hwe_dsg, double *restrict hwe_prob, uint32_t *restrict nmatch)
+{
+    int i;
+    for (i=0; i<n; i++)
+    {
+        int match = qry_dsg & gt_dsg[i];
+        hwe_prob[i] += hwe_dsg[match];      // hwe_dsg[0] is 0
+        nmatch[i]   += match!=0;
+    }
+}
+
 static void process_line(args_t *args)
 {
-    int i,j,k, nqry1, ngt1, ret;
+    int i,k, nqry1, ngt1, ret;
 
     bcf1_t *gt_rec = NULL, *qry_rec = args->rec[0];   // the query file
 
@@ -754,20 +790,13 @@ static void process_line(args_t *args)
         for (i=0; i<args->nqry_smpl; i++)
         {
             int ngt = args->cross_check ? i : args->ngt_smpl;       // two files or a sub-diagonal cross-check mode?
-            if ( !args->qry_dsg[i] ) { idx += ngt; continue; }      // missing value
-            for (j=0; j<ngt; j++)
+            if ( args->qry_dsg[i] )                                 // not a missing value
             {
-                if ( !args->gt_dsg[j] ) { idx++; continue; }        // missing value
-                int match = args->qry_dsg[i] & args->gt_dsg[j];
-                if ( !match ) args->ndiff[idx]++;
-                else if ( args->calc_hwe_prob )
-                {
-                    args->hwe_prob[idx] += hwe_dsg[match];
-                    args->nmatch[idx]++;
-                }
-                args->ncnt[idx]++;
-                idx++;
+                count_diffs(ngt, args->qry_dsg[i], args->gt_dsg, args->ndiff+idx, args->ncnt+idx);
+                if ( args->calc_hwe_prob )
+                    add_hwe_prob(ngt, args->qry_dsg[i], args->gt_dsg, hwe_dsg, args->hwe_prob+idx, args->nmatch+idx);
             }
+            idx += ngt;
         }
     }
     else    // gt_err set
@@ -791,25 +820,13 @@ static void process_line(args_t *args)
         for (i=0; i<args->nqry_smpl; i++)
         {
             int ngt = args->cross_check ? i : args->ngt_smpl;       // two files or a sub-diagonal cross-check mode?
-            if ( !args->qry_dsg[i] ) { idx += ngt; continue; }      // missing value
-            for (j=0; j<ngt; j++)
+            if ( args->qry_dsg[i] )                                 // not a missing value
             {
-                if ( !args->gt_dsg[j] ) { idx++; continue; }        // missing value
-
-                double min = args->qry_prob[i*3] + args->gt_prob[j*3];
-                if ( min > args->qry_prob[i*3+1] + args->gt_prob[j*3+1] ) min = args->qry_prob[i*3+1] + args->gt_prob[j*3+1];
-                if ( min > args->qry_prob[i*3+2] + args->gt_prob[j*3+2] ) min = args->qry_prob[i*3+2] + args->gt_prob[j*3+2];
-                args->pdiff[idx] += min;
-
+                add_pdiff(ngt, args->qry_prob+i*3, args->gt_dsg, args->gt_prob, args->pdiff+idx, args->ncnt+idx);
                 if ( args->calc_hwe_prob )
-                {
-                    int match = args->qry_dsg[i] & args->gt_dsg[j];
-                    args->hwe_prob[idx] += hwe_dsg[match];
-                    if ( match ) args->nmatch[idx]++;
-                }
-                args->ncnt[idx]++;
-                idx++;
+                    add_hwe_prob(ngt, args->qry_dsg[i], args->gt_dsg, hwe_dsg, args->hwe_prob+idx, args->nmatch+idx);
             }
+            idx += ngt;
         }
     }
 }
