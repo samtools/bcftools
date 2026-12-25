@@ -2577,7 +2577,10 @@ those scenarios.
     that 'INT' must follow with no space, e.g. *--progress=10*. Default: 60.
 
 *--threads* 'INT'::
-    see *<<common_options,Common Options>>*
+    see *<<common_options,Common Options>>*. When all input files are indexed, the
+    regions (or, without *-r*/*-R*, the whole genome) are also cut into chunks which
+    'INT' worker threads pile up in parallel. The output is the same as without
+    *--threads*. *--indels-2.0* still runs in a single thread.
 
 *-v, --verbosity* 'INT'::
     see *<<common_options,Common Options>>*
