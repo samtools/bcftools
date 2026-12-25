@@ -532,6 +532,7 @@ run_test(\&test_vcf_query,$opts,in=>'rlen.end',out=>'rlen.end.query.out',args=>q
 run_test(\&test_vcf_query,$opts,in=>'rlen.len',out=>'rlen.len.query.out',args=>q[-r chr1:200 --regions-overlap 2 -f '%POS\\n']);
 run_test(\&test_vcf_query,$opts,in=>'rlen.len',out=>'rlen.len.query.out',args=>q[-t chr1:200 --targets-overlap 2 -f '%POS\\n']);
 run_test(\&test_vcf_query,$opts,in=>'rlen.len',out=>'rlen.len.query-end.out',args=>q[-f '%POS\\t%END\\t%END0\\n']);
+run_test(\&test_vcf_query,$opts,in=>'rlen.end',out=>'rlen.end.query-end.out',args=>q[-f '%POS\\t%END\\t%END0\\n']);
 run_test(\&test_vcf_64bit,$opts,in=>'view64bit.1',out=>'view64bit.1.out',do_bcf=>1);
 run_test(\&test_vcf_64bit,$opts,in=>'view64bit.2',out=>'view64bit.2.out',do_bcf=>1);
 run_test(\&test_vcf_64bit,$opts,in=>'view64bit.3',out=>'view64bit.3.out');     # large coordinates don't work with BCF

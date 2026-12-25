@@ -29,6 +29,11 @@ Changes affecting the whole of bcftools, or multiple commands:
       previously INFO values of all samples were used when the header defined
       INFO/AC and INFO/AN.
 
+    - Fix a bug where the END, END0 format query in plain VCFs could be determined
+      incorrectly due to performance optimization where INFO and FORMAT fields
+      might have been skipped. The same bug would also affect -r/-t when
+      --regions-overlap and --targets-overlap were non-zero (#2633)
+
 
 Changes affecting specific commands:
 
