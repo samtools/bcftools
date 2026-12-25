@@ -1302,6 +1302,9 @@ run_test(\&test_gtcheck,$opts,in=>'gtcheck.gvcf.b',gts=>'gtcheck.gvcf.a',out=>'g
 run_test(\&test_gtcheck,$opts,in=>'gtcheck.gvcf.a',gts=>'gtcheck.gvcf.b',out=>'gtcheck.gvcf.2.out',args=>q[]);
 run_test(\&test_gtcheck,$opts,in=>'gtcheck.gvcf.b',gts=>'gtcheck.gvcf.a',out=>'gtcheck.gvcf.2.out',args=>q[]);
 run_test(\&test_gtcheck,$opts,in=>'gtcheck.1',gts=>'gtcheck.1.gts',out=>'gtcheck.1.2.out',args=>q[-e 0 --no-HWE-prob]);
+run_test(\&test_gtcheck,$opts,in=>'gtcheck.1',gts=>'gtcheck.1.gts',out=>'gtcheck.1.2.out',args=>q[-e 0 --no-HWE-prob -p s1,s1]);
+run_test(\&test_gtcheck,$opts,in=>'gtcheck.1',gts=>'gtcheck.1.gts',out=>'gtcheck.1.3.out',args=>q[-u GT -e 30 --no-HWE-prob]);
+run_test(\&test_gtcheck,$opts,in=>'gtcheck.1',gts=>'gtcheck.1.gts',out=>'gtcheck.1.3.out',args=>q[-u GT -e 30 --no-HWE-prob -p s1,s1]);
 run_test(\&test_gtcheck,$opts,in=>'gtcheck.1',gts=>'gtcheck.1.gts',out=>'gtcheck.1.out',args=>q[-e 0]);
 run_test(\&test_gtcheck,$opts,in=>'gtcheck.1',gts=>'gtcheck.1.gts',out=>'gtcheck.1.out',args=>q[-e 0 -u GT,GT]);
 run_test(\&test_gtcheck,$opts,in=>'gtcheck.1',gts=>'gtcheck.1.gts',out=>'gtcheck.1.out',args=>q[-e 0 -u GT,PL]);
