@@ -1,0 +1,7 @@
+##fileformat=VCFv4.2
+##contig=<ID=chr1>
+##INFO=<ID=XX,Number=A,Type=Integer,Description="Test tag">
+##INFO=<ID=SVLEN,Number=.,Type=Integer,Description="Difference in length between REF and ALT alleles">
+##FORMAT=<ID=GT,Number=1,Type=String,Description="Genotype">
+#CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO	FORMAT	A
+chr1	100	.	T	<DEL>	.	.	SVLEN=-5;XX=77	GT	0/1

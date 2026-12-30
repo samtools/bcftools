@@ -1492,7 +1492,7 @@ void merge_info(args_t *args, bcf1_t *out)
                 out->d.shared_dirty |= BCF1_DIRTY_INF;
                 out->n_info++;
                 kitr = kh_put(strdict, tmph, key, &ret);
-                kh_val(tmph,kitr) = -(out->n_info-1);   // arbitrary negative value
+                kh_val(tmph,kitr) = -1;   // arbitrary negative value
             }
         }
     }
