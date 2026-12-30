@@ -1335,6 +1335,11 @@ run_test(\&test_gtcheck,$opts,in=>'gtcheck.ntop',gts=>'gtcheck.ntop.gts',out=>'g
 run_test(\&test_gtcheck,$opts,in=>'gtcheck.5',gts=>'gtcheck.5.gts',out=>'gtcheck.5.1.out',args=>q[],grep=>'grep -v Time');
 run_test(\&test_gtcheck,$opts,in=>'gtcheck.6',out=>'gtcheck.6.1.out',args=>q[-p A,B,B,C]);
 run_test(\&test_gtcheck,$opts,in=>'gtcheck.3',out=>'gtcheck.3.1.out',args=>q[-t 11:33 -p A,D,A,E,D,E -u GT -e 10]);
+run_test(\&test_gtcheck,$opts,in=>'gtcheck.7',out=>'gtcheck.7.1.out',args=>q[-u GT]);
+run_test(\&test_gtcheck,$opts,in=>'gtcheck.7',out=>'gtcheck.7.2.out',args=>q[-u PL]);
+run_test(\&test_gtcheck,$opts,in=>'gtcheck.7',out=>'gtcheck.7.3.out',args=>q[-u GT -e 0]);
+run_test(\&test_gtcheck,$opts,in=>'gtcheck.7',out=>'gtcheck.7.4.out',args=>q[-u PL -e 0 --no-HWE-prob]);
+run_test(\&test_gtcheck,$opts,in=>'gtcheck.7',gts=>'gtcheck.7',out=>'gtcheck.7.5.out',args=>q[-u PL,GT -H]);
 run_test(\&test_vcf_plugin,$opts,in=>'merge.4.b',out=>'vcf2table.1.out',cmd=>'+vcf2table',args=>qq[]);
 run_test(\&test_vcf_plugin,$opts,in=>'split-vep.2',out=>'vcf2table.2.out',cmd=>'+vcf2table',args=>qq[ -- --hide 'INFO,URL']);
 

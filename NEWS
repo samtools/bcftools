@@ -82,6 +82,10 @@ Changes affecting specific commands:
     - Fix `-S .` and `-S 0` producing bogus AN and AC values such as 2147483646
       when the original INFO/AN or INFO/AC values were missing
 
+* bcftools gtcheck
+
+    - Faster comparison of many samples, the output is unchanged
+
 * bcftools +guess-ploidy
 
     - Fix `--AF-tag` with missing AF values turning all results into NaN
