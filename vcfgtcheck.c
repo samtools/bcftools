@@ -924,7 +924,7 @@ static void report(args_t *args)
                         args->ndiff[i],
                         (args->calc_hwe_prob && args->nmatch[i]) ? args->hwe_prob[i]/args->nmatch[i] : 0,
                         args->ncnt[i],
-                        args->nmatch[i]);
+                        args->calc_hwe_prob ? args->nmatch[i] : 0);
             }
             else
             {
@@ -934,7 +934,7 @@ static void report(args_t *args)
                         args->pdiff[i],
                         (args->calc_hwe_prob && args->nmatch[i]) ? args->hwe_prob[i]/args->nmatch[i] : 0,
                         args->ncnt[i],
-                        args->nmatch[i]);
+                        args->calc_hwe_prob ? args->nmatch[i] : 0);
             }
             if ( bgzf_write(args->out_fh, args->kstr.s, args->kstr.l)!=args->kstr.l ) error("Failed to write to %s\n", args->output_fname);
         }
