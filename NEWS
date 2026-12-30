@@ -96,6 +96,12 @@ Changes affecting specific commands:
     - Fix a crash and incorrect statistics when FORMAT/AD of a genotype allele
       is missing
 
+* bcftools merge
+
+    - Fix a crash, or silent overwriting of another INFO tag, when an INFO tag
+      is declared with different Number in the input files, e.g. Number=. and
+      Number=A. The bug was present since version 1.0 (#2646)
+
 * bcftools norm
 
     - Add new -A, --deatomize option (#327,#1724,#1886,#1843,#2229,#2438,#2460)
